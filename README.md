@@ -27,3 +27,13 @@ Use one Uvicorn worker and one replica. Each process starts its own timer. Keep 
 The simulator generates dots, 1–4, sixes, bowled wickets, one-run wides and one-run no-balls. It excludes byes, run-outs and bat runs on no-balls. The browser shows the latest ten deliveries of this innings and keeps a 120-event window. The full history remains in storage. Auth tokens are held in memory, so a reload signs the UI out. Server sessions expire after 24 hours or explicit logout.
 
 See WALKTHROUGH.md for the code tour. The source archive includes a Git bundle of the local commits. To recover the history in a separate directory, run `git clone history.bundle ../krikbuzz-git` from this folder. No remote is configured.
+
+Optional browser smoke test from the repository root, using a Python environment with the app dependencies installed.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser_smoke.py
+```
+
+This runs a temporary server and disposable database. It checks 1280, 390 and 320 pixel widths, JavaScript errors, signup and logout.
