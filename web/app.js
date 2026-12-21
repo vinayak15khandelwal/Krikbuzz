@@ -7,7 +7,7 @@ const node = (tag, text, style = "") => {
 };
 
 async function request(path, options = {}) {
-  const response = await fetch("/api/" + path, { signal: AbortSignal.timeout(6000), ...options });
+  const response = await fetch("/api/" + path, { signal: AbortSignal.timeout(path.startsWith("auth/") ? 25000 : 6000), ...options });
   const body = await response.json();
   if (!response.ok) throw new Error(body.detail || "Request failed");
   return body;
@@ -39,7 +39,7 @@ function draw(b) {
   el("batting").textContent = match.teams[b.innings - 1];
   el("total").textContent = b.runs + "/" + b.wickets;
   el("overs").textContent = b.overs + " ov";
-  el("situation").textContent = situation(b);
+  el("situation").textContent = situation(b) + (b.nextFreeHit && !b.ended ? " · Free hit next" : "");
   const innings = historyBalls.filter(x => x.game === b.game && x.innings === b.innings);
   const over = innings.filter(x => x.over === b.over);
   const chips = over.map(x => chip(x.outcome));
