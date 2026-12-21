@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#071830"/><stop offset=".7" stop-color="#22638c"/><stop offset="1" stop-color="#52daca"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="#defaff" stop-opacity=".85"/><stop offset="1" stop-color="#5bbeff" stop-opacity="0"/></radialGradient>
+<pattern id="crowd" width="27" height="12" patternUnits="userSpaceOnUse"><circle cx="4" cy="3" r="1.4" fill="#80c5ef"/><circle cx="16" cy="7" r="1" fill="#ffdd9d"/><circle cx="24" cy="4" r="1.5" fill="#427aa9"/></pattern>
+<pattern id="lamp" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3.5" fill="white"/></pattern>
+<g id="tower"><path stroke="#143b59" stroke-width="8" d="M0 0v180"/><circle r="103" fill="url(#halo)"/><rect x="-45" y="-18" width="90" height="36" fill="url(#lamp)"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1040v340H0z"/>
+<use href="#tower" transform="translate(640 136) rotate(-14) scale(.66)"/>
+<use href="#tower" transform="translate(929 83) rotate(16)"/>
+<path id="stands" fill="#102c50" stroke="#88c1dc" stroke-width="3" d="M0 125Q690 306 1045 157V360H0Z"/>
+<path fill="url(#crowd)" d="M0 125Q690 306 1045 157V360H0Z"/>
+<path stroke="#43c4cd" stroke-width="4" fill="none" d="M0 155Q690 349 1045 202"/>
+<ellipse cx="647" cy="403" rx="510" ry="122" fill="#107770" stroke="#58cdb2" stroke-width="5"/>
+<path fill="none" stroke="#229082" stroke-width="20" d="M300 340Q675 255 990 340"/>
+</svg>

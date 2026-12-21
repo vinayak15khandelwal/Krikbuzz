@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krikbuzz Live · Match centre</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><nav><strong><i>❯❯</i> Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></nav></header>
+<main>
+<div class="row"><h1>Match centre</h1><span id="status" role="status">Connecting…</span></div>
+<section class="hero" aria-label="Live scoreboard">
+<div id="meta">FIVE-OVER DEMO</div>
+<h2 id="batting">Loading match…</h2>
+<div class="score" aria-live="polite"><b id="total">–/–</b> <span id="overs"></span></div>
+<div id="situation"></div>
+<div class="strip"><span id="over">This over</span><div id="chips"></div></div>
+</section>
+<div class="grid">
+<section class="card"><div class="row"><h2>Ball by ball</h2><small>Latest first</small></div>
+<ol id="feed"><li>Waiting for the first delivery…</li></ol></section>
+<aside>
+<section class="card"><h2>Over breakdown</h2><small>Runs per over · includes extras</small><div id="bars"></div></section>
+<section class="card"><h2>Last delivery</h2><div id="players"></div></section>
+</aside>
+</div>
+</main>
+<dialog><form id="form">
+<div class="row"><h2 id="title">Sign in</h2><button type="button" id="close" aria-label="Close">×</button></div>
+<label hidden id="nameLabel">Name<input name="name" autocomplete="name" maxlength="64"></label>
+<label>Email<input name="email" type="email" autocomplete="email" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="At least 8 characters"></label>
+<p role="alert" id="error"></p>
+<button id="submit">Sign in</button><button id="switch" type="button">Create account</button>
+</form></dialog>
+</body></html>
