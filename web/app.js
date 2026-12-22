@@ -69,29 +69,91 @@ function draw(b) {
   }));
 }
 
-async function poll() {
+let starting = false;
+let socket;
+let retries = 0;
+let retryTimer;
+let watchdog;
+
+function statusLabel(text, live = false) {
+  el("status").textContent = text;
+  el("status").className = live ? "live" : "";
+}
+
+function retry() {
+  clearTimeout(watchdog);
+  clearTimeout(retryTimer);
+  statusLabel(navigator.onLine ? "Reconnecting…" : "Offline");
+  const delay = Math.min(10000, 350 * 2 ** Math.min(retries++, 5));
+  retryTimer = setTimeout(connect, delay + Math.random() * 250);
+}
+
+function consume(ball) {
+  if (ball.type !== "ball" || ball.seq <= cursor) return;
+  if (ball.seq !== cursor + 1) throw new Error("Sequence gap");
+  historyBalls.push(ball);
+  if (historyBalls.length > 120) historyBalls.shift();
+  cursor = ball.seq;
+}
+
+async function connect() {
+  clearTimeout(retryTimer);
+  if (socket || starting) return;
+  if (!navigator.onLine) return retry();
+  starting = true;
   try {
     if (!match) {
-      [match] = await request("matches");
-      // Backfill a bounded window for the graphs, even after weeks of play.
-      cursor = Math.max(0, (match.latest?.seq || 0) - 120);
+      const [demo] = await request("matches");
+      cursor = Math.max(0, (demo.latest?.seq || 0) - 120);
+      const { balls } = await request("matches/demo/balls?since=" + cursor);
+      historyBalls = [];
+      balls.forEach(consume);
+      match = demo;
+      if (balls.length) draw(balls.at(-1));
     }
-    const { balls } = await request("matches/demo/balls?since=" + cursor);
-    if (balls.length) {
-      historyBalls = historyBalls.concat(balls).slice(-120);
-      draw(balls.at(-1));
-      cursor = balls.at(-1).seq;
+    if (socket) return;
+    const url = new URL("/ws", location.href);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    url.search = new URLSearchParams({ matchId: "demo", since: cursor });
+    const ws = socket = new WebSocket(url);
+    function arm() {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => ws.close(), 8500);
     }
-    el("status").textContent = "Live";
-    el("status").className = "live";
+    arm();
+    ws.onopen = () => statusLabel(retries ? "Syncing…" : "Live", !retries);
+    ws.onmessage = event => {
+      if (ws !== socket || ws.readyState !== WebSocket.OPEN) return;
+      try {
+        const ball = JSON.parse(event.data);
+        if (ball.type !== "ball") return;
+        consume(ball);
+        draw(historyBalls.at(-1));
+        retries = 0;
+        statusLabel("Live", true);
+        arm();
+      } catch {
+        ws.close();
+      }
+    };
+    ws.onclose = event => {
+      if (ws !== socket) return;
+      socket = null;
+      if (event.code === 1008) match = null;
+      retry();
+    };
   } catch {
-    el("status").textContent = "Retrying…";
-    el("status").className = "";
+    retry();
   } finally {
-    setTimeout(poll, 1000);
+    starting = false;
   }
 }
-poll();
+window.addEventListener("offline", () => {
+  statusLabel("Offline");
+  socket?.close();
+});
+window.addEventListener("online", connect);
+connect();
 
 const dialog = document.querySelector("dialog");
 const form = el("form");
