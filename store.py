@@ -61,3 +61,12 @@ def replay(since):
     with db() as conn:
         rows = conn.execute("SELECT payload FROM balls WHERE match_id='demo' AND seq>? ORDER BY seq", (since,))
         return [json.loads(row[0]) for row in rows]
+
+
+def page_after(cursor, through, size=128):
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT seq,payload FROM balls WHERE match_id='demo' AND seq>? AND seq<=? ORDER BY seq LIMIT ?",
+            (cursor, through, size),
+        )
+        return [(row["seq"], row["payload"]) for row in rows]

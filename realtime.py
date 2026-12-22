@@ -1,0 +1,84 @@
+"""One ordered publisher per process. Each fan owns only a cursor."""
+import asyncio
+import json
+from collections import deque
+
+from fastapi import WebSocket, WebSocketDisconnect
+
+import store
+
+
+class Hub:
+    def __init__(self, initial):
+        self.writer = asyncio.Lock()
+        self.changed = asyncio.Event()
+        self.recent = deque(maxlen=256)
+        self.publish(initial)
+
+    def publish(self, ball):
+        self.head = ball["seq"]
+        self.recent.append((self.head, json.dumps(ball)))
+        # Wake current readers. Future readers check head before waiting.
+        previous = self.changed
+        self.changed = asyncio.Event()
+        previous.set()
+
+    async def deliver(self):
+        async with self.writer:
+            ball = await asyncio.to_thread(store.deliver)
+            self.publish(ball)
+            return ball
+
+    async def batch(self, cursor):
+        while cursor >= self.head:
+            await self.changed.wait()
+        if cursor + 1 < self.recent[0][0]:
+            return await asyncio.to_thread(store.page_after, cursor, self.head)
+        # No await between checking the window and copying the suffix.
+        count = min(128, self.head - cursor)
+        offset = cursor + 1 - self.recent[0][0]
+        return [self.recent[offset + i] for i in range(count)]
+
+    async def stream(self, socket, cursor):
+        while True:
+            batch = await self.batch(cursor)
+            if not batch:
+                await socket.close(code=1011)
+                return
+            for seq, payload in batch:
+                if seq != cursor + 1:
+                    await socket.close(code=1011)
+                    return
+                await asyncio.wait_for(socket.send_text(payload), timeout=5)
+                cursor = seq
+
+
+async def observe_disconnect(socket):
+    while True:
+        if (await socket.receive())["type"] == "websocket.disconnect":
+            return
+
+
+async def subscribe(socket: WebSocket, matchId: str, since: int = 0):
+    hub = socket.app.state.hub
+    await socket.accept()
+    if matchId != "demo" or not 0 <= since <= hub.head:
+        await socket.close(code=1008, reason="Unknown match or invalid cursor")
+        return
+    tasks = [asyncio.create_task(hub.stream(socket, since)),
+             asyncio.create_task(observe_disconnect(socket))]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    except (WebSocketDisconnect, OSError):
+        pass
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        if socket.client_state.name == "CONNECTED" and socket.application_state.name == "CONNECTED":
+            try:
+                await socket.close(code=1013)
+            except (WebSocketDisconnect, OSError, RuntimeError):
+                pass

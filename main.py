@@ -7,16 +7,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from realtime import Hub, subscribe
 import auth
 import store
 from cricket import TEAMS, LIMIT
 
 
-async def simulate():
+async def simulate(hub):
     while True:
         await asyncio.sleep(2)
         try:
-            await asyncio.to_thread(store.deliver)
+            await hub.deliver()
         except Exception:
             logging.exception("Delivery failed, retrying next tick")
 
@@ -24,8 +25,8 @@ async def simulate():
 @asynccontextmanager
 async def lifespan(app):
     store.init()
-    store.deliver()
-    task = asyncio.create_task(simulate())
+    app.state.hub = Hub(store.deliver())
+    task = asyncio.create_task(simulate(app.state.hub))
     try:
         yield
     finally:
@@ -36,6 +37,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Krikbuzz Live", lifespan=lifespan)
 app.include_router(auth.router)
+app.add_api_websocket_route("/ws", subscribe)
 
 
 @app.exception_handler(RequestValidationError)
@@ -75,8 +77,8 @@ def balls(since: int = Query(0, ge=0, le=2**63 - 1)):
 
 
 @app.post("/api/matches/{match_id}/simulate", dependencies=[Depends(auth.admin), Depends(check_match)])
-def manual():
-    return store.deliver()
+async def manual(request: Request):
+    return await request.app.state.hub.deliver()
 
 
 app.mount("/", StaticFiles(directory="web", html=True))
