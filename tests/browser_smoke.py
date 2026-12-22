@@ -16,6 +16,8 @@ def check(url):
         page = browser.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        sockets = []
+        page.on("websocket", lambda ws: sockets.append(ws.url))
         page.goto(url)
         page.wait_for_selector(".live")
         for width in (1280, 390, 320):
@@ -30,6 +32,23 @@ def check(url):
         page.wait_for_selector("text=Sign out")
         page.click("#account")
         page.wait_for_selector("#account:text('Sign in')")
+        def wait_cursor(target):
+            for _ in range(100):
+                if page.evaluate("target => cursor >= target && socket?.readyState === 1", target):
+                    return
+                page.wait_for_timeout(100)
+            raise AssertionError(f"Did not catch up to {target}")
+
+        wait_cursor(1)
+        before = page.evaluate("cursor")
+        page.context.set_offline(True)
+        page.wait_for_selector("#status:text('Offline')")
+        page.wait_for_timeout(4500)
+        resume = page.evaluate("cursor")
+        page.context.set_offline(False)
+        wait_cursor(before + 2)
+        assert len(sockets) >= 2 and f"since={resume}" in sockets[-1], sockets
+        assert page.evaluate("historyBalls.every((b,i,a) => !i || b.seq === a[i-1].seq + 1)")
         assert not errors, errors
         browser.close()
 

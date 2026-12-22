@@ -1,3 +1,4 @@
+import time
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
@@ -53,6 +54,11 @@ async def headers(request: Request, call_next):
     if request.url.path in ("/", "/index.html"):
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
     return response
+
+
+@app.get("/api/time")
+def clock():
+    return {"ms": time.time_ns() // 1_000_000}
 
 
 @app.get("/api/health")
