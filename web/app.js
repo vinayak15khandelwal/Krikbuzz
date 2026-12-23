@@ -9,7 +9,7 @@ const node = (tag, text, style = "") => {
 async function request(path, options = {}) {
   const response = await fetch("/api/" + path, { signal: AbortSignal.timeout(path.startsWith("auth/") ? 25000 : 6000), ...options });
   const body = await response.json();
-  if (!response.ok) throw new Error(body.detail || "Request failed");
+  if (!response.ok) throw Object.assign(new Error(body.detail || "Request failed"), { status: response.status });
   return body;
 }
 
@@ -78,6 +78,8 @@ let watchdog;
 function statusLabel(text, live = false) {
   el("status").textContent = text;
   el("status").className = live ? "live" : "";
+  updateFans();
+  renderPicks();
 }
 
 function retry() {
@@ -121,7 +123,10 @@ async function connect() {
       watchdog = setTimeout(() => ws.close(), 8500);
     }
     arm();
-    ws.onopen = () => statusLabel(retries ? "Syncing…" : "Live", !retries);
+    ws.onopen = () => {
+      statusLabel(retries ? "Syncing…" : "Live", !retries);
+      updateFans(true);
+    };
     ws.onmessage = event => {
       if (ws !== socket || ws.readyState !== WebSocket.OPEN) return;
       try {
@@ -153,7 +158,6 @@ window.addEventListener("offline", () => {
   socket?.close();
 });
 window.addEventListener("online", connect);
-connect();
 
 const dialog = document.querySelector("dialog");
 const form = el("form");
@@ -176,8 +180,7 @@ el("account").onclick = async () => {
   }
   try {
     await request("auth/logout", { method: "POST", headers: { Authorization: "Bearer " + session.token } });
-    session = null;
-    el("account").textContent = "Sign in";
+    resetSession();
   } catch {
     el("account").textContent = "Retry sign out";
   }
@@ -195,9 +198,143 @@ form.onsubmit = async event => {
     });
     el("account").textContent = "Sign out · " + session.user.name;
     dialog.close();
+    updateFans(true);
+    renderPicks();
   } catch (error) {
     el("error").textContent = error.message;
   } finally {
     el("submit").disabled = false;
   }
 };
+
+const choices = [...document.querySelectorAll("#choices button")];
+let picks = [];
+let leaders = [];
+let saving = false;
+let revision = 0;
+let notice = "";
+let refreshedAt = "";
+let refreshTimer;
+
+function sameOver(a, b) {
+  return a && b && a.game === b.game && a.innings === b.innings && a.over === b.over;
+}
+
+function renderPicks() {
+  const latest = historyBalls.at(-1);
+  const target = latest?.nextPrediction;
+  if (!target) return;
+  const selected = picks.find(p => sameOver(p, target));
+  const live = el("status").classList.contains("live");
+  const targetKey = [target.game, target.innings, target.over].join("/");
+  if (el("target").dataset.key !== targetKey) notice = "";
+  el("target").dataset.key = targetKey;
+  el("target").textContent = match.teams[target.innings - 1] + " · Innings " + target.innings +
+    " · Over " + target.over + (target.game !== latest.game ? " · Next game" : "");
+  el("pickState").textContent = !live ? "Syncing" : selected ? "Saved" : saving ? "Saving…" : "Open";
+  for (const button of choices) {
+    button.disabled = !live || !!selected || saving;
+    button.classList.toggle("picked", selected?.bucket === button.dataset.bucket);
+  }
+  const active = picks.find(p => p.status === "pending" && sameOver(p, latest));
+  const last = picks.find(p => p.status === "scored");
+  const hint = selected ? "Your pick is " + selected.bucket + ". One entry per over." :
+    session ? "Choose once before the first delivery." : "Sign in to predict. Free to play.";
+  const progress = active ? " In play: " + active.bucket + "." :
+    last ? " Last result: +" + last.points + " pts." : "";
+  const message = notice || hint + progress;
+  if (el("feedback").textContent !== message) el("feedback").textContent = message;
+  el("myHistory").hidden = !picks.length;
+  el("results").replaceChildren(...picks.map(p => {
+    const result = p.status === "scored" ? p.actualRuns + " runs · +" + p.points + " pts" :
+      p.status === "void" ? "Over skipped" : "Pending";
+    return node("p", "Game " + p.game + " · Inn " + p.innings + " · Ov " + p.over + " · " + p.bucket + " → " + result);
+  }));
+}
+
+function renderBoard() {
+  const me = leaders.find(row => row.userId === session?.user.id);
+  el("myRank").hidden = !me;
+  el("myRank").textContent = me ? "You · #" + me.rank + " · " + me.points + " pts · " + me.exact + " exact" : "";
+  const rows = leaders.map(person => {
+    const li = node("li", "");
+    li.append(node("b", "#" + person.rank), node("strong", person.name), node("span", person.points + " pts"));
+    return li;
+  });
+  el("ranking").replaceChildren(...(rows.length ? rows :
+    [node("li", "The first scored prediction will appear here when its over ends.", "empty")]));
+}
+
+function updateFans(force = false) {
+  const ball = historyBalls.at(-1);
+  if (!ball?.nextPrediction) return;
+  // One revision per closing delivery, including shortened innings.
+  if (!force && refreshedAt && !ball.overComplete) return;
+  const key = String(ball.seq);
+  if (!force && key === refreshedAt) return;
+  if (!force && key !== refreshedAt) notice = "";
+  refreshedAt = key;
+  const id = ++revision;
+  clearTimeout(refreshTimer);
+  // Coalesce replay bursts into one standings request.
+  refreshTimer = setTimeout(async () => {
+    try {
+      const [board, mine] = await Promise.all([
+        request("matches/demo/leaderboard"),
+        session ? request("matches/demo/predictions/me", {
+          headers: { Authorization: "Bearer " + session.token }
+        }) : Promise.resolve({ predictions: [] })
+      ]);
+      if (id !== revision) return;
+      if (notice.startsWith("Could not confirm")) notice = "";
+      leaders = board.leaderboard;
+      picks = mine.predictions;
+      renderBoard();
+      renderPicks();
+    } catch (error) {
+      if (id !== revision) return;
+      if (error.status === 401) return resetSession();
+      el("ranking").replaceChildren(node("li", "Scores unavailable. Retrying…"));
+      refreshTimer = setTimeout(() => updateFans(true), 3000);
+    }
+  }, 100);
+}
+
+function resetSession() {
+  session = null;
+  picks = [];
+  notice = "";
+  el("account").textContent = "Sign in";
+  renderBoard();
+  renderPicks();
+  updateFans(true);
+}
+
+for (const button of choices) {
+  button.onclick = async () => {
+    if (!session) return el("account").click();
+    const owner = session;
+    const target = historyBalls.at(-1).nextPrediction;
+    saving = true;
+    notice = "";
+    renderPicks();
+    try {
+      const saved = await request("matches/demo/predictions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + owner.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...target, bucket: button.dataset.bucket })
+      });
+      if (owner === session) picks = [saved, ...picks.filter(p => !sameOver(p, saved))];
+    } catch (error) {
+      if (owner !== session) return;
+      if (error.status === 401) return resetSession();
+      notice = error.status ? error.message : "Could not confirm your pick. Checking…";
+    } finally {
+      saving = false;
+      renderPicks();
+      updateFans(true);
+    }
+  };
+}
+
+connect();

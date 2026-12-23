@@ -18,6 +18,25 @@
 <div id="situation"></div>
 <div class="strip"><span id="over">This over</span><div id="chips"></div></div>
 </section>
+<div class="grid fans">
+<section class="card picks" aria-labelledby="predictionTitle">
+<div class="row"><h2 id="predictionTitle">Predict next over runs</h2><span id="pickState">Loading</span></div>
+<p id="target">Waiting for the match…</p>
+<div id="choices" role="group" aria-label="Total runs including extras">
+<button disabled data-bucket="0-5">0–5</button>
+<button disabled data-bucket="6-10">6–10</button>
+<button disabled data-bucket="11+">11+</button>
+</div>
+<p id="feedback" role="status"></p>
+<small>10 pts exact · 3 adjacent · Extras count</small>
+<details id="myHistory" hidden><summary>My recent predictions</summary><div id="results"></div></details>
+</section>
+<section class="card board" aria-labelledby="leaders">
+<div class="row"><h2 id="leaders">Leaderboard</h2><small>All demo games</small></div>
+<p id="myRank" hidden></p>
+<ol id="ranking" aria-live="polite"><li>Loading scores…</li></ol>
+</section>
+</div>
 <div class="grid">
 <section class="card"><div class="row"><h2>Ball by ball</h2><small>Latest first</small></div>
 <ol id="feed"><li>Waiting for the first delivery…</li></ol></section>

@@ -65,3 +65,28 @@ nav{height:60px;font-size:20px}
 li{gap:9px;font-size:14px}
 li span:last-child{font-size:12px}
 }
+.fans{align-items:start}
+.picks{border-top:4px solid #00816c}
+.picks .row,.board .row{flex-wrap:wrap;gap:6px}
+#pickState{color:#086256;background:#dff8ef;font-size:12px;font-weight:700;padding:4px 10px;border-radius:14px}
+#target{font-size:15px;margin:10px 0 14px;color:#43566f}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#choices button{padding:13px 0;font-size:21px;font-weight:750;background:#f4f8fc;border-color:#cfdae8}
+#choices button:hover:enabled,#choices .picked{background:#006955;color:white;border-color:#006955}
+#choices button:disabled{cursor:default}
+#feedback{font-size:14px;font-weight:600;margin:12px 0 3px}
+#feedback:empty{margin:9px 0 0}
+details{border-top:1px solid #e1e8ed;margin-top:12px;padding-top:10px}
+summary{cursor:pointer;font-weight:650;font-size:14px}
+#results p{font-size:14px;padding:7px 0}
+#ranking{max-height:205px;overflow:auto}
+#ranking li{margin:0;padding:10px 0;gap:10px}
+#ranking li:first-child{border:0}
+#ranking b{background:#edf2f8;border-radius:8px;padding:4px 7px;font-size:13px}
+#ranking li:first-child b{background:#ffedb5;color:#6c4704}
+#ranking strong{overflow-wrap:anywhere}
+#ranking li span:last-child{font-weight:700;color:#006955}
+#ranking .empty{font-size:14px;color:#50647d;padding:24px 0 12px}
+#myRank{background:#e3f9f1;color:#075143;font-size:14px;padding:7px 10px;margin:10px 0;border-radius:8px}
+:focus-visible{outline:3px solid #1473db;outline-offset:3px}
+@media(max-width:420px){.fans h2{font-size:17px}.fans small{font-size:13px}#choices{gap:6px}#target{font-size:14px}}
