@@ -3,6 +3,7 @@ import asyncio
 import json
 from collections import deque
 
+from anyio import CancelScope
 from fastapi import WebSocket, WebSocketDisconnect
 
 import store
@@ -76,7 +77,9 @@ async def subscribe(socket: WebSocket, matchId: str, since: int = 0):
     finally:
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        # Finish draining cancelled workers before the ASGI session exits.
+        with CancelScope(shield=True):
+            await asyncio.gather(*tasks, return_exceptions=True)
         if socket.client_state.name == "CONNECTED" and socket.application_state.name == "CONNECTED":
             try:
                 await socket.close(code=1013)
