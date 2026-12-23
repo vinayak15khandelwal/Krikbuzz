@@ -5,6 +5,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import predictions
 from cricket import advance, sample
 
 
@@ -39,7 +40,7 @@ def init():
           match_id TEXT NOT NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL,
           PRIMARY KEY(match_id,seq)
         );
-        """)
+        """ + predictions.SCHEMA)
 
 
 def latest(conn):
@@ -51,7 +52,9 @@ def deliver(outcome=None):
     with db() as conn:
         # Reserve the write lock before reading. Timer and admin calls share this path.
         conn.execute("BEGIN IMMEDIATE")
-        event = advance(latest(conn), outcome or sample())
+        previous = latest(conn)
+        event = advance(previous, outcome or sample())
+        predictions.apply_ball(conn, previous, event)
         event["createdAt"] = time.time_ns() // 1_000_000
         conn.execute("INSERT INTO balls VALUES ('demo',?,?)", (event["seq"], json.dumps(event)))
     return event
