@@ -3,12 +3,16 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
 
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from realtime import Hub, subscribe
+import predictions
 import auth
 import store
 from cricket import TEAMS, LIMIT
@@ -85,6 +89,36 @@ def balls(since: int = Query(0, ge=0, le=2**63 - 1)):
 @app.post("/api/matches/{match_id}/simulate", dependencies=[Depends(auth.admin), Depends(check_match)])
 async def manual(request: Request):
     return await request.app.state.hub.deliver()
+
+
+class Pick(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    innings: int = Field(ge=1, le=2)
+    over: int = Field(ge=1, le=LIMIT // 6)
+    bucket: Literal["0-5", "6-10", "11+"]
+    game: int | None = Field(default=None, ge=1)
+
+
+@app.post("/api/matches/{match_id}/predictions", dependencies=[Depends(check_match)])
+def predict(pick: Pick, user=Depends(auth.current)):
+    with store.db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            return predictions.record(conn, store.latest(conn), user["id"], pick)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/matches/{match_id}/predictions/me", dependencies=[Depends(check_match)])
+def mine(user=Depends(auth.current)):
+    with store.db() as conn:
+        return {"predictions": predictions.recent(conn, user["id"])}
+
+
+@app.get("/api/matches/{match_id}/leaderboard", dependencies=[Depends(check_match)])
+def leaderboard():
+    with store.db() as conn:
+        return {"leaderboard": predictions.standings(conn)}
 
 
 app.mount("/", StaticFiles(directory="web", html=True))
