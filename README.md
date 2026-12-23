@@ -1,4 +1,4 @@
-# Krikbuzz Live | Day 2 of 5
+# Krikbuzz Live | Day 3 of 5
 
 A mobile match centre for a simulated five-over game. Public visitors can follow the game without registering. The browser loads a recent snapshot over HTTP and follows /ws?matchId=demo&since=N for ordered replay and live scoring.
 
@@ -50,3 +50,19 @@ With all 50 clients connected, the test records the next six balls per client. I
 2. Connect the Krikbuzz repository's main branch to one Railway service. The Dockerfile reads PORT and railway.toml sets the health check. Mount a persistent volume at /data before relying on stored events. Confirm storage cost and available credits. Keep one replica and disable sleeping while the demo must run.
 3. Generate a public HTTPS domain. Check /api/health and the scoreboard. In GitHub Actions, run Match centre checks manually with that HTTPS base URL as live_url. Save the measurements from Verify deployed match.
 4. Confirm the last sequence still exists after a restart. A fresh volume starts at 1. A persistent volume should advance from the previous head. No API secrets are required for Day 2.
+
+## Day 3 | Predictions
+
+Sign in, pick one runs range for the displayed over and watch the leaderboard change at the end of that over. Points have no monetary value. Guests can read scores and standings. Each signed-in user sees up to eight of their own entries. Existing SQLite databases upgrade at startup. No new environment variables or dependencies are needed.
+
+| Method | Route | Result |
+| --- | --- | --- |
+| POST | /api/matches/demo/predictions | Bearer token required. Returns the saved pick and the sequence it followed. |
+| GET | /api/matches/demo/predictions/me | Bearer token required. Returns the caller's recent predictions only. |
+| GET | /api/matches/demo/leaderboard | Public leaderboard array inside a leaderboard property. Includes rank, userId, name, points, exact and played. |
+
+Read the latest ball's nextPrediction to discover the current window. For example, during the first over the body can be `{"innings":1,"over":2,"bucket":"6-10"}`. The UI also sends the optional game number to prevent an old tab from submitting to a later demo. Overs are one-based and the only valid buckets are 0-5, 6-10 and 11+. Missing credentials return 401. Wrong windows and duplicates return 409. Invalid values and unexpected fields return 422.
+
+The first delivery locks its over even on an extra. During over five the next available window is over one of the next innings or game. The scorer includes extras and settles a shortened last over on its actual total. An over that never begins is void. Totals accumulate over demo games. Ties sort by more exact results, then lower user ID. Pending and void entries contribute nothing.
+
+Run `python -m unittest discover -s tests -v` and `python verify.py` in the virtual environment. With Playwright and Chromium installed, run `python tests/score_browser.py` to verify scoring from two browser sessions. It uses an isolated database and a predictable stream of singles. The production simulator remains random.

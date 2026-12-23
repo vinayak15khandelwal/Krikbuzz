@@ -40,3 +40,27 @@ Explain why 0.6 in the feed and 1.0 on the scoreboard can describe the same deli
 6. In verify.py point out the 50 real connections, shared baseline, 300 measurements and comparison with HTTP. Unit tests additionally cover a persistent restart, a cache miss and simultaneous wakeups. Browser tests toggle network access and verify the new subscription cursor.
 
 **Limit to acknowledge.** This design has one publisher and one in-process cache. At 100,000 fans, per-connection memory, TLS, bandwidth and concurrent sends need measurement. Multiple workers today would each start their own timer. Separate the writer first, then use shared durable storage and Redis notifications. Keep cursor-based replay for missed notifications. AI commentary should run independently after commit.
+
+# Day 3 | Defend the prediction engine
+
+**Opening answer.** “A prediction is tied to a fan, a match, a game, an innings and an over. The backend checks eligibility while it holds the same SQLite write lock used by the simulator. It scores the over in the transaction that writes the closing ball. The socket only publishes after the transaction commits, so both the fan and a spectator can immediately read the updated standings.”
+
+## Trace a pick
+
+1. In predictions.py, window returns the next available over. A wide can occupy slot 1 without advancing legalBalls. The delivery's over field already changed, so a fan cannot wait to see that wide and then pick the same over.
+2. In main.py, Pick restricts bucket, innings and over and rejects extra fields. auth.current supplies the user ID. The caller cannot choose another fan or submit points. The optional game number protects against stale clients after a loop.
+3. predict calls BEGIN IMMEDIATE before reading the latest event. Two writers cannot both validate against stale state. If the pick commits first it counts. If the first delivery commits first the pick gets HTTP 409. The UNIQUE constraint prevents duplicate clicks across tabs even if the UI is bypassed.
+4. In store.py, deliver computes the event and calls apply_ball. A new over resets the accumulated total. Otherwise add batRuns and extras to the previous overRuns. Day 2 events lack that field, so historical_runs reconstructs the current over from stored events on the first upgrade delivery.
+5. At six legal balls or innings end, bucket_for maps 0–5, 6–10 and 11 or more. An exact pick earns 10. If the buckets differ and either is the middle one, they are adjacent and earn 3. Only opposite end buckets earn 0. A conditional update touches pending rows once. A failed write rolls the entire transaction back.
+6. In web/app.js, the closing ball triggers updateFans. A short delay combines replay bursts. A revision number discards outdated HTTP responses. Reconnecting also refreshes the board and personal history. The public socket carries the over result, while private picks require bearer authentication.
+7. tests/test_predictions.py races 12 submissions, checks a delivery racing a fan, covers the 5/6 and 10/11 boundaries, and verifies migration. tests/score_browser.py checks a signed-in fan and an anonymous spectator independently.
+
+## Common follow-ups
+
+**Show me the maths.** A wide, a no-ball, a four and five dots produce six runs from six legal balls. The middle choice earns 10 and both neighbours earn 3. The first wide locked the over.
+
+**Why include game when the contract does not require it?** The match ID stays demo forever. Without game, an old entry would block the same fan when the next simulated game reaches that over. Three-field clients still work because the server supplies the current game.
+
+**What happens after a crash?** The closing delivery and points both persist or both roll back. On restart the simulator reads the last committed event. Standings aggregate scored rows, so there is no separate counter to double-increment.
+
+**What becomes expensive at scale?** Every fan requesting a fresh aggregate at the same time creates a burst. At larger scale, maintain one materialized leaderboard per match, broadcast a shared version or top ranks and fetch personal results separately. Measure write contention before moving to a shared database.
