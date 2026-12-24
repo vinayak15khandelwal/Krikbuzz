@@ -64,3 +64,32 @@ Explain why 0.6 in the feed and 1.0 on the scoreboard can describe the same deli
 **What happens after a crash?** The closing delivery and points both persist or both roll back. On restart the simulator reads the last committed event. Standings aggregate scored rows, so there is no separate counter to double-increment.
 
 **What becomes expensive at scale?** Every fan requesting a fresh aggregate at the same time creates a burst. At larger scale, maintain one materialized leaderboard per match, broadcast a shared version or top ranks and fetch personal results separately. Measure write contention before moving to a shared database.
+
+# Day 4 | Explain how AI stays grounded
+
+**Opening answer.** “I let the model interpret questions and compose constrained commentary. The database is the authority for every number. The WebSocket publisher never waits for an AI network request. If the provider is unavailable, the scoreboard continues, and the API labels the fallback.”
+
+## Follow a ball
+
+1. In main.py, lifespan starts the Studio alongside the simulator. Its warm task calls provider.Model.bank. The provider writes short English lines using two name slots and an outcome-specific vocabulary.
+2. In commentary.validate, the server checks both parts against the allowed vocabulary for the outcome. A claim like a 110-metre six cannot enter the cache. In store.deliver, commentary.render inserts the actual batter and bowler before the transaction commits. The stored line is replayed unchanged. Uncached outcomes use the local call. This trades some variety for a predictable delivery path.
+3. When an innings ends, Studio.after schedules a task after publication. snapshot walks backwards from that exact sequence until the innings changes. The next game cannot leak into the recap. The model selects three distinct indexes, including the final score. Invalid selections fall back to score, leading batter and highest over. The app stores the recap before notifying fans.
+
+## Follow a question
+
+For “Who is the top scorer?” the API takes a snapshot of the current game before calling the model. The question must fall within the supported vocabulary. Local rules handle direct questions and the model can classify paraphrases. A conflicting model label cannot override an explicit known statistic. A typed intent selects a Python calculation. No generated SQL runs and no raw model prose becomes a statistic.
+
+Suppose A.Sen makes one, then a wide goes past V.Shah and V.Shah makes one. The team has three. The batters have one each. leaders sums batRuns, excludes the extra and returns both names on a tie. A leading scorer query defaults to the current game. Standard score and rate questions default to the current innings. The UI shows the snapshot sequence because another ball could arrive while the question is processing.
+
+**Limitations to explain honestly.** The English vocabulary is intentionally bounded. Some legitimate paraphrases will be refused. An ambiguous request can still be misclassified even though all returned numbers come from stored data. The plugin key is required for model-backed work. The model generates reusable lines in batches, so repeated outcome types can share wording. Rule-based filtering alone cannot catch every abusive phrase.
+
+## Follow a chat message
+
+1. Bearer authentication supplies the account. The server checks nonempty text and maximum length. Normalization catches common obfuscation. A hard block returns 422 and nothing is stored.
+2. A preliminary rate check avoids paying for an already-full window. The model evaluates untrusted message text outside the database transaction. If approval is unavailable, arbitrary text is held back.
+3. Under BEGIN IMMEDIATE, count rows where created is strictly greater than now minus ten seconds. Five rows means HTTP 429. Otherwise insert the sixth candidate only if a slot has expired. The second check prevents simultaneous approvals from defeating the first check.
+4. The event is published after commit. The browser receives one copy via HTTP and another through the socket and keeps one row per ID. It uses textContent for names and chat. The per-socket lock serializes outgoing frames. Disconnect cleanup removes the notification queue.
+
+## Rehearsal
+
+Explain why a blocked message cannot appear in history. Explain why ball 42 remains the same after reconnect. Explain why the model cannot invent a player's run total. Then show tests/test_engagement.py for the blocked-provider test, the concurrent limit test and malformed model responses. Finally demonstrate the two-browser test in tests/score_browser.py.

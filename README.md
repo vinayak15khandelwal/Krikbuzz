@@ -1,4 +1,4 @@
-# Krikbuzz Live | Day 3 of 5
+# Krikbuzz Live | Day 4 of 5
 
 A mobile match centre for a simulated five-over game. Public visitors can follow the game without registering. The browser loads a recent snapshot over HTTP and follows /ws?matchId=demo&since=N for ordered replay and live scoring.
 
@@ -66,3 +66,28 @@ Read the latest ball's nextPrediction to discover the current window. For exampl
 The first delivery locks its over even on an extra. During over five the next available window is over one of the next innings or game. The scorer includes extras and settles a shortened last over on its actual total. An over that never begins is void. Totals accumulate over demo games. Ties sort by more exact results, then lower user ID. Pending and void entries contribute nothing.
 
 Run `python -m unittest discover -s tests -v` and `python verify.py` in the virtual environment. With Playwright and Chromium installed, run `python tests/score_browser.py` to verify scoring from two browser sessions. It uses an isolated database and a predictable stream of singles. The production simulator remains random.
+
+## Day 4 | Match room and AI
+
+Set GROQ_API_KEY as a server variable in Railway on the Krikbuzz service. Never put it in the frontend, Git or a screenshot. GROQ_MODEL is optional and defaults to openai/gpt-oss-20b. No extra package or manual database migration is needed. Keep the existing /data mount. The app reads environment variables directly, without a dotenv loader.
+
+| Route under /api/matches/demo | Behavior |
+| --- | --- |
+| POST /chat | Bearer token and {"text":"Great shot!"}. Returns the committed message. |
+| GET /chat?since=0 | Latest 50 accepted messages after the chat ID, oldest first. |
+| POST /ask | {"question":"Who is the top scorer?"}. Returns answer, source and snapshot seq. |
+| GET /summary | Latest completed innings with exactly three highlights, or null before completion. |
+| GET /ai-status | configured means a key exists. ready reflects the last provider JSON request. commentaryOutcomes counts validated model templates by delivery type, up to nine. No credential is returned. |
+
+The main socket multiplexes ball, chat and summary events. Only ball events advance the replay cursor. Chat uses its own ID. Summary seq refers to the closing ball. Each client loads recent messages after connection and merges by ID. A bounded notification queue can drop older chat updates if a client is too slow. Ball replay still reads the durable event log.
+
+### What the provider sees and when
+
+- Commentary uses a bank of constrained English lines written in advance for the nine simulated delivery types. The model gets the vocabulary and rules, without account information. The background worker refreshes complete coverage hourly or retries partial coverage after a minute. Local code fills batter and bowler slots using only that ball. Each new event stores commentary and commentarySource. Older Day 3 events retain their original payloads.
+- An innings end triggers one model request to select three computed highlights. The demo loops continuously, so recap requests can consume quota even with no viewers. Chat moderation receives message text. Ask receives the supported question and intent labels. No account credentials or user email fields are sent. Avoid posting sensitive information. Provider usage is subject to your account limits and billing.
+- During startup, a timeout or an outage, commentary and highlights use deterministic recorded facts. Supported questions have local rules. Model-backed responses identify their source. Without model approval only a narrow list of cheers such as Great shot! or Well played! can pass local checks. Other unreviewed messages return 503. Obvious abuse returns 422. Never treat a configured key alone as evidence of successful AI calls.
+- Five accepted messages per user per rolling ten seconds are allowed. A separate in-memory cap of fifteen attempts per ten seconds limits repeated submissions. Questions are capped at twenty per client IP per minute. The provider adapter uses four concurrent requests and a 4.5-second deadline. A 401, 403 or 429 pauses provider requests for 30 seconds.
+
+### Verify after deployment
+
+Open /api/matches/demo/ai-status after the service starts. Look for configured=true, ready=true and commentaryOutcomes=9. Check the latest delivery for commentarySource=model. Ask who leads the batting and verify the answer source. Ask about tomorrow's weather and expect a refusal. Sign in and send a respectful free-form question in chat, then check a second browser. Confirm /summary after an innings closes. The local suite uses simulated provider responses and does not verify your live credentials.
