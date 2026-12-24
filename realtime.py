@@ -52,7 +52,7 @@ class Hub:
         offset = cursor + 1 - self.recent[0][0]
         return [self.recent[offset + i] for i in range(count)]
 
-    async def stream(self, socket, cursor):
+    async def stream(self, socket, cursor, send_lock):
         while True:
             batch = await self.batch(cursor)
             if not batch:
@@ -62,14 +62,16 @@ class Hub:
                 if seq != cursor + 1:
                     await socket.close(code=1011)
                     return
-                await asyncio.wait_for(socket.send_text(payload), timeout=5)
+                async with send_lock:
+                    await asyncio.wait_for(socket.send_text(payload), timeout=5)
                 cursor = seq
 
 
-async def updates(socket, queue):
+async def updates(socket, queue, send_lock):
     while True:
         payload = await queue.get()
-        await asyncio.wait_for(socket.send_text(payload), timeout=5)
+        async with send_lock:
+            await asyncio.wait_for(socket.send_text(payload), timeout=5)
 
 
 async def observe_disconnect(socket):
@@ -86,8 +88,9 @@ async def subscribe(socket: WebSocket, matchId: str, since: int = 0):
         return
     queue = asyncio.Queue(maxsize=64)
     hub.listeners.add(queue)
-    tasks = [asyncio.create_task(updates(socket, queue)),
-             asyncio.create_task(hub.stream(socket, since)),
+    send_lock = asyncio.Lock()
+    tasks = [asyncio.create_task(updates(socket, queue, send_lock)),
+             asyncio.create_task(hub.stream(socket, since, send_lock)),
              asyncio.create_task(observe_disconnect(socket))]
     try:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)

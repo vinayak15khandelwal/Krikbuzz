@@ -61,6 +61,11 @@ def recent_count(conn, uid, now):
     """, (uid, now - 10000)).fetchone()[0]
 
 
+def full_window(uid):
+    with store.db() as conn:
+        return recent_count(conn, uid, time.time_ns() // 1_000_000) >= 5
+
+
 def persist(user, text):
     with store.db() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -183,10 +188,14 @@ def messages(since: int = 0):
 @router.post("/chat")
 async def post_chat(body: Message, request: Request, user=Depends(auth.current)):
     studio = request.app.state.studio
-    limit(studio.attempts, user["id"], 5, 10)
+    limit(studio.attempts, user["id"], 15, 10)
     cleaned = normalize(body.text)
     if BLOCK.search(cleaned) or BLOCK.search(normalize(user["name"])):
         raise HTTPException(422, "Please keep chat respectful.")
+    # Avoid spending a provider call on a full window. persist repeats the check
+    # while holding the database lock, so concurrent approvals cannot slip past it.
+    if await asyncio.to_thread(full_window, user["id"]):
+        raise HTTPException(429, "Five messages per 10 seconds. Please wait.")
     approved = await studio.model.moderate(body.text)
     if approved is False:
         raise HTTPException(422, "Please keep chat respectful.")

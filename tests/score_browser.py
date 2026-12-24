@@ -49,6 +49,22 @@ def check(url):
         fan.wait_for_selector("#myRank:text('10 pts')")
         assert viewer.locator("#myHistory").is_hidden()
         assert viewer.locator("#myRank").is_hidden()
+        fan.click(".suggest button:first-child")
+        fan.wait_for_selector("#answer:has-text('Top scorer')")
+        fan.fill("#question", "What is the weather?")
+        fan.click("#askForm button")
+        fan.wait_for_selector("#answer:has-text('recorded deliveries')")
+        for page in (fan, viewer):
+            page.click('[aria-controls="chatPanel"]')
+        fan.fill("#message", "Great shot!")
+        fan.click("#chatForm button")
+        for page in (fan, viewer):
+            page.wait_for_selector("#messages span:text('Great shot!')")
+            assert page.locator("#messages p").count() == 1
+        fan.fill("#message", "You idiot!")
+        fan.click("#chatForm button")
+        fan.wait_for_selector("#chatInfo:has-text('respectful')")
+        assert viewer.locator("#messages p").count() == 1
         fan.click("summary")
         assert "6 runs" in fan.locator("#results").inner_text()
         assert fan.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -67,7 +83,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as folder:
             process = subprocess.Popen(
                 [sys.executable, __file__, str(port)],
-                env=dict(os.environ, KRK_DB=os.path.join(folder, "test.sqlite")),
+                env=dict(os.environ, GROQ_API_KEY="", KRK_DB=os.path.join(folder, "test.sqlite")),
             )
             try:
                 for _ in range(100):
