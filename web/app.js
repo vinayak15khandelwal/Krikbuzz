@@ -49,8 +49,8 @@ function draw(b) {
   el("feed").replaceChildren(...innings.slice(-10).reverse().map(x => {
     const row = node("li", "");
     row.append(node("b", (x.over - 1) + "." + x.ball), chip(x.outcome),
-      node("strong", labels[x.outcome] || x.batRuns + " runs"),
-      node("span", x.bowler + " to " + x.batter));
+      node("div", x.commentary || x.bowler + " to " + x.batter + " — " +
+        (labels[x.outcome] || x.batRuns + " runs"), "call"));
     return row;
   }));
   const totals = Array(match.limit / 6).fill(0);
@@ -124,6 +124,7 @@ async function connect() {
     }
     arm();
     ws.onopen = () => {
+      syncRoom();
       statusLabel(retries ? "Syncing…" : "Live", !retries);
       updateFans(true);
     };
@@ -131,6 +132,8 @@ async function connect() {
       if (ws !== socket || ws.readyState !== WebSocket.OPEN) return;
       try {
         const ball = JSON.parse(event.data);
+        if (ball.type === "chat") return addMessage(ball, true);
+        if (ball.type === "summary") return showRecap(ball);
         if (ball.type !== "ball") return;
         consume(ball);
         draw(historyBalls.at(-1));
@@ -337,4 +340,119 @@ for (const button of choices) {
   };
 }
 
+const viewButtons = document.querySelectorAll(".views button");
+const room = el("messages");
+let unread = 0;
+let summarySeq = 0;
+let chatTimer;
+let recentIds = new Set();
+
+for (const button of viewButtons) {
+  button.onclick = () => {
+    for (const option of viewButtons) {
+      const active = option === button;
+      option.setAttribute("aria-pressed", String(active));
+      el(option.getAttribute("aria-controls")).hidden = !active;
+    }
+    if (!el("chatPanel").hidden) {
+      unread = 0;
+      el("unread").textContent = "";
+      room.scrollTop = room.scrollHeight;
+    }
+  };
+}
+
+function addMessage(item, incoming) {
+  if (recentIds.has(item.id)) return;
+  recentIds.add(item.id);
+  el("emptyChat")?.remove();
+  const follow = room.scrollHeight - room.scrollTop - room.clientHeight < 48;
+  const row = node("p", "");
+  row.dataset.id = item.id;
+  const when = new Date(item.createdAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  row.append(node("strong", item.name), node("small", when), node("span", item.text));
+  const later = [...room.children].find(sibling => Number(sibling.dataset.id) > item.id);
+  room.insertBefore(row, later || null);
+  while (room.children.length > 50) {
+    recentIds.delete(Number(room.firstChild.dataset.id));
+    room.firstChild.remove();
+  }
+  if (follow || !incoming) room.scrollTop = room.scrollHeight;
+  if (incoming && el("chatPanel").hidden) el("unread").textContent = String(++unread);
+}
+
+function showRecap(data) {
+  if (!data || data.seq <= summarySeq) return;
+  summarySeq = data.seq;
+  el("summaryTitle").textContent = "Game " + data.game + " · Innings " + data.innings;
+  el("highlights").replaceChildren(...data.highlights.map((line, i) => {
+    const row = node("p", "");
+    row.append(node("b", "0" + (i + 1)), node("span", line));
+    return row;
+  }));
+}
+
+async function syncRoom() {
+  clearTimeout(chatTimer);
+  try {
+    const [chat, recap] = await Promise.all([request("matches/demo/chat"), request("matches/demo/summary")]);
+    chat.messages.forEach(m => addMessage(m, false));
+    if (el("emptyChat")) el("emptyChat").textContent = "Start the conversation. How was that over?";
+    showRecap(recap.summary);
+  } catch {
+    if (el("emptyChat")) el("emptyChat").textContent = "Reconnecting to chat…";
+    chatTimer = setTimeout(syncRoom, 5000);
+  }
+}
+
+el("chatForm").onsubmit = async event => {
+  event.preventDefault();
+  if (!session) return el("account").click();
+  const input = el("message");
+  const text = input.value.trim();
+  if (!text) return;
+  const button = event.currentTarget.querySelector("button");
+  button.disabled = true;
+  el("chatInfo").textContent = "Checking message…";
+  try {
+    const saved = await request("matches/demo/chat", {
+      method: "POST", headers: { Authorization: "Bearer " + session.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ text })
+    });
+    addMessage(saved, false);
+    if (input.value.trim() === text) input.value = "";
+    el("chatInfo").textContent = "Sent";
+  } catch (error) {
+    if (error.status === 401) resetSession();
+    el("chatInfo").textContent = error.status ? error.message : "Could not confirm delivery. Check chat before retrying.";
+  } finally {
+    button.disabled = false;
+  }
+};
+
+el("askForm").onsubmit = async event => {
+  event.preventDefault();
+  const question = el("question").value.trim();
+  if (!question) return;
+  const controls = el("askPanel").querySelectorAll("button,input");
+  controls.forEach(c => c.disabled = true);
+  el("answer").textContent = "Checking the scorebook…";
+  try {
+    const result = await request("matches/demo/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question })
+    });
+    el("answer").replaceChildren(node("div", result.answer), node("small", "Through delivery #" + result.seq));
+  } catch (error) {
+    el("answer").textContent = error.status ? error.message : "Scorebook unavailable. Try again.";
+  } finally {
+    controls.forEach(c => c.disabled = false);
+  }
+};
+
+for (const button of document.querySelectorAll(".suggest button")) {
+  button.onclick = () => {
+    el("question").value = button.dataset.q;
+    el("askForm").requestSubmit();
+  };
+}
 connect();

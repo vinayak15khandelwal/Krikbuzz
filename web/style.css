@@ -90,3 +90,31 @@ summary{cursor:pointer;font-weight:650;font-size:14px}
 #myRank{background:#e3f9f1;color:#075143;font-size:14px;padding:7px 10px;margin:10px 0;border-radius:8px}
 :focus-visible{outline:3px solid #1473db;outline-offset:3px}
 @media(max-width:420px){.fans h2{font-size:17px}.fans small{font-size:13px}#choices{gap:6px}#target{font-size:14px}}
+.lounge{margin:20px 0}
+.views,.composer,.suggest{display:flex;gap:8px;align-items:center}
+.views{border-bottom:1px solid #dde5ed;margin-bottom:16px;gap:18px}
+.views button{white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;color:#5a6b7f;padding:6px 2px 13px}
+.views [aria-pressed=true]{color:#006653;border-color:#00856c}
+#unread:not(:empty){border-radius:50%;padding:1px 5px;background:#006653;color:white;font-size:11px}
+.composer input{margin:0;min-width:0;flex:1}
+.composer button{color:white;background:#006955;min-height:46px}
+.suggest{margin:12px 0;flex-wrap:wrap}
+.suggest button{font-size:13px;padding:7px 12px;border-radius:24px}
+#answer,#highlights p{border-radius:12px;background:#eff6fa;padding:14px;font-size:15px}
+#answer small{display:block;margin-top:4px}
+#messages{height:200px;overflow:auto;margin:10px 0;overflow-wrap:anywhere}
+#messages p{padding:8px 0}
+#messages strong{color:#006955;font-size:14px}
+#messages small{margin-left:8px;font-size:12px}
+#messages span{display:block}
+#chatInfo{color:#475d74;font-size:14px;margin-top:10px}
+#highlights p{display:flex;gap:14px;margin-top:10px}
+#highlights b{color:#007862}
+.call{line-height:1.55}
+@media(max-width:460px){
+.views{gap:10px;justify-content:space-between;flex-wrap:wrap}
+.views button{font-size:13px}
+.composer input{padding:10px;font-size:16px}
+.composer button{padding:8px 13px}
+.chatHead{flex-wrap:wrap}
+}

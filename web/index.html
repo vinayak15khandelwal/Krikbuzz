@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Krikbuzz Live · Match centre</title>
+<link rel="icon" href="/mark.svg">
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
 </head>
@@ -17,6 +18,39 @@
 <div class="score" aria-live="polite"><b id="total">–/–</b> <span id="overs"></span></div>
 <div id="situation"></div>
 <div class="strip"><span id="over">This over</span><div id="chips"></div></div>
+</section>
+<section class="card lounge" aria-label="Live match features">
+<div class="views" role="group" aria-label="Choose match feature">
+<button aria-pressed="true" aria-controls="askPanel">Ask the match</button>
+<button aria-pressed="false" aria-controls="chatPanel">Fan chat <span id="unread"></span></button>
+<button aria-pressed="false" aria-controls="summaryPanel">Highlights</button>
+</div>
+<div id="askPanel">
+<form id="askForm" class="composer">
+<input id="question" maxlength="240" required aria-label="Ask about this game" placeholder="Who is the top scorer?">
+<button>Ask</button>
+</form>
+<div class="suggest" aria-label="Suggested questions">
+<button data-q="Who is the top scorer?">Top scorer</button>
+<button data-q="How many boundaries?">Boundaries</button>
+<button data-q="What is the run rate?">Run rate</button>
+<button data-q="What happened on the last ball?">Last ball</button>
+</div>
+<div id="answer" role="status">Answers use only recorded deliveries. Ask about the current game.</div>
+</div>
+<div id="chatPanel" hidden>
+<div class="row chatHead"><strong>Match room</strong><small>5 messages / 10 seconds</small></div>
+<div id="messages" role="log" aria-label="Fan chat" tabindex="0"><small id="emptyChat">Loading chat…</small></div>
+<form id="chatForm" class="composer">
+<input id="message" maxlength="280" required aria-label="Chat message" placeholder="Cheer for your team…">
+<button>Send</button>
+</form>
+<p id="chatInfo" role="status">Keep it respectful. Messages are moderated.</p>
+</div>
+<div id="summaryPanel" hidden>
+<h2 id="summaryTitle">Innings highlights</h2>
+<div id="highlights">Three highlights appear after an innings ends.</div>
+</div>
 </section>
 <div class="grid fans">
 <section class="card picks" aria-labelledby="predictionTitle">
