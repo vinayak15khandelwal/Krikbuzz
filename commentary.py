@@ -1,4 +1,6 @@
 """A constrained commentary vocabulary. No shot direction or speed is recorded."""
+import re
+
 from cricket import OUTCOMES
 
 PHRASES = {
@@ -19,9 +21,11 @@ OPENERS = ["{bowler} to {batter}", "{batter} faces {bowler}", "{bowler} bowls to
 def render(ball, bank=None):
     outcome = ball["outcome"]
     choices = bank.get(outcome) if bank else None
-    variants = choices or [(0, 0), (0, 1), (1, 2)]
-    intro, call = variants[ball["seq"] % len(variants)]
-    text = OPENERS[intro].format(**ball) + " — " + PHRASES[outcome][call] + "."
+    if choices:
+        line = choices[ball["seq"] % len(choices)]
+    else:
+        line = OPENERS[0] + " — " + PHRASES[outcome][ball["seq"] % 3] + "."
+    text = line.format(bowler=ball["bowler"], batter=ball["batter"])
     if ball["freeHit"]:
         text = "Free hit. " + text
     return text
@@ -30,14 +34,20 @@ def render(ball, bank=None):
 def validate(data):
     result = {}
     for code in OUTCOMES:
-        pairs = data.get(code)
-        if not isinstance(pairs, list):
+        lines = data.get(code)
+        if not isinstance(lines, list):
             continue
         valid = []
-        for pair in pairs[:6]:
-            if (isinstance(pair, list) and len(pair) == 2 and
-                    all(type(x) is int and 0 <= x <= 2 for x in pair) and tuple(pair) not in valid):
-                valid.append(tuple(pair))
+        for line in lines[:6]:
+            if not isinstance(line, str) or len(line) > 140:
+                continue
+            # Only approved, outcome-specific grammar can enter the rendering cache.
+            parts = re.split(r"\s*(?:[—–:|]| - )\s*", line.strip().rstrip(".!").lower())
+            if len(parts) != 2 or parts[0] not in OPENERS or parts[1] not in PHRASES[code]:
+                continue
+            safe = parts[0] + " — " + parts[1] + "."
+            if safe not in valid:
+                valid.append(safe)
         if valid:
             result[code] = valid
     return result

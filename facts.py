@@ -13,7 +13,8 @@ def leaders(rows):
         totals[b["batter"]] += b["batRuns"]
     high = max(totals.values())
     names = ", ".join(name for name, runs in totals.items() if runs == high)
-    return f"Top scorer{'s' if ',' in names else ''}: {names} ({high} runs{' each' if ',' in names else ''})."
+    unit = "run" if high == 1 else "runs"
+    return f"Top scorer{'s' if ',' in names else ''}: {names} ({high} {unit}{' each' if ',' in names else ''})."
 
 
 def highlights(rows):
@@ -34,7 +35,7 @@ def highlights(rows):
 
 
 PATTERNS = {
-    "top": r"top scorers?|highest run scorer|highest scorer|most runs|leading (?:run )?scorer|scored (?:the )?most|leading batter|most runs|leads the scoring",
+    "top": r"top scorers?|highest run scorer|highest scorer|most runs|leading (?:run )?scorer|scored (?:the )?most|leading batter|leads the scoring",
     "rate": r"run rate|crr",
     "chase": r"target|runs (?:needed|required|left)|need to win|balls (?:left|remaining)",
     "last": r"last (?:ball|delivery)|latest (?:ball|delivery)",
@@ -52,7 +53,7 @@ PATTERNS = {
 # Only a small cricket vocabulary is supported. Unknown names, dates, requests
 # for predictions and attempts to inject instructions never reach the model.
 WORDS = set("""
-who who s whos what whats is has the in this game match so far right now at moment
+who s whos what whats is has the in this game match so far right now at moment
 of today our current currently score scoring scored total totals runs run many much
 how did are have been hit were made make lost taken fallen fall got does do need
 to win chase target required needed left remaining top highest leading scorer scorers
@@ -96,6 +97,8 @@ def answer(rows, intent, question):
         rows = [r for r in rows if r["innings"] == 1]
     elif re.search(r"\b(second|2nd) innings\b", q):
         rows = [r for r in rows if r["innings"] == 2]
+    elif intent in {"sixes", "fours", "boundaries", "extras", "dots", "wickets"} and re.search(r"\b(match|game|overall)\b", q):
+        pass
     elif intent != "top" or "this innings" in q or "current innings" in q:
         rows = [r for r in rows if r["innings"] == b["innings"]]
     if not rows:
@@ -103,6 +106,8 @@ def answer(rows, intent, question):
     b = rows[-1]
     team = TEAMS[b["innings"]-1]
     label = f"{team} · Innings {b['innings']}"
+    if rows[0]["innings"] != b["innings"]:
+        label = "This game"
     counts = Counter(x["outcome"] for x in rows)
     if intent == "top":
         scope = "This game" if rows[0]["innings"] != b["innings"] else label
@@ -113,14 +118,16 @@ def answer(rows, intent, question):
         if b["ended"]:
             return f"Target: {b['target']}. The chase ended at {b['runs']}/{b['wickets']}."
         return f"Target: {b['target']}. {team} need {b['target'] - b['runs']} off {LIMIT - b['legalBalls']} legal balls."
+    extras = counts["Wd"] + counts["Nb"]
+    unit = "extra" if extras == 1 else "extras"
     values = {
         "score": f"{b['runs']}/{b['wickets']} after {b['overs']} overs.",
         "rate": f"Run rate: {b['runRate']:.2f}." if b["legalBalls"] else "No legal deliveries yet.",
-        "wickets": f"{b['wickets']} wickets lost.",
+        "wickets": f"Wickets lost: {counts['W']}.",
         "sixes": f"Sixes: {counts['6']}.",
         "fours": f"Fours: {counts['4']}.",
         "boundaries": f"{counts['4'] + counts['6']} boundaries ({counts['4']} fours, {counts['6']} sixes).",
-        "extras": f"{counts['Wd'] + counts['Nb']} extras ({counts['Wd']} wides, {counts['Nb']} no-balls).",
+        "extras": f"{extras} {unit} (wides: {counts['Wd']}, no-balls: {counts['Nb']}).",
         "dots": f"Dot balls: {counts['0']}.",
         "overs": f"{b['overs']} overs ({b['legalBalls']} legal balls).",
         "last": b.get("commentary", f"{b['bowler']} to {b['batter']} — {b['outcome']}."),

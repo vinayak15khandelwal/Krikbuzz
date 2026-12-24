@@ -54,11 +54,13 @@ class Model:
 
     async def bank(self):
         data = await self.generate(
-            'Compose cricket commentary for each outcome by combining opener and call fragments. '
-            'Use zero-based indexes 0,1,2. For each of the nine codes produce three different '
-            'natural pairs [openerIndex,callIndex]. Output a JSON object keyed by outcome exactly, '
-            'e.g. {"Wd":[[0,1],[2,0],[1,2]]}. No other keys.',
-            {"openers": commentary.OPENERS, "calls": commentary.PHRASES}, 1024)
+            'Write two distinct one-line cricket calls for EACH of the nine delivery codes. '
+            'Use exactly one opener from openers, then " — " and one allowed call for that code. '
+            'Keep {bowler} and {batter} literal. Use only supplied phrases. Vary wording. '
+            'Output JSON mapping each exact code to an array of strings, for example '
+            '{"Wd":["{bowler} to {batter} — wide, one extra.",'
+            '"{batter} faces {bowler} — a wide adds one."]}. No other keys.',
+            {"openers": commentary.OPENERS, "calls": commentary.PHRASES}, 1250)
         return commentary.validate(data)
 
     async def moderate(self, text):
