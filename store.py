@@ -5,6 +5,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import commentary
 import predictions
 from cricket import advance, sample
 
@@ -48,13 +49,15 @@ def latest(conn):
     return json.loads(row[0]) if row else None
 
 
-def deliver(outcome=None):
+def deliver(outcome=None, bank=None):
     with db() as conn:
         # Reserve the write lock before reading. Timer and admin calls share this path.
         conn.execute("BEGIN IMMEDIATE")
         previous = latest(conn)
         event = advance(previous, outcome or sample())
         predictions.apply_ball(conn, previous, event)
+        event["commentary"] = commentary.render(event, bank)
+        event["commentarySource"] = "model" if bank and event["outcome"] in bank else "stats"
         event["createdAt"] = time.time_ns() // 1_000_000
         conn.execute("INSERT INTO balls VALUES ('demo',?,?)", (event["seq"], json.dumps(event)))
     return event

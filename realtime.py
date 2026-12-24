@@ -14,7 +14,17 @@ class Hub:
         self.writer = asyncio.Lock()
         self.changed = asyncio.Event()
         self.recent = deque(maxlen=256)
+        self.bank = {}
+        self.listeners = set()
+        self.after = None
         self.publish(initial)
+
+    def notify(self, event):
+        payload = json.dumps(event)
+        for queue in self.listeners:
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(payload)
 
     def publish(self, ball):
         self.head = ball["seq"]
@@ -26,8 +36,10 @@ class Hub:
 
     async def deliver(self):
         async with self.writer:
-            ball = await asyncio.to_thread(store.deliver)
+            ball = await asyncio.to_thread(store.deliver, bank=self.bank)
             self.publish(ball)
+            if self.after:
+                self.after(ball)
             return ball
 
     async def batch(self, cursor):
@@ -54,6 +66,12 @@ class Hub:
                 cursor = seq
 
 
+async def updates(socket, queue):
+    while True:
+        payload = await queue.get()
+        await asyncio.wait_for(socket.send_text(payload), timeout=5)
+
+
 async def observe_disconnect(socket):
     while True:
         if (await socket.receive())["type"] == "websocket.disconnect":
@@ -66,7 +84,10 @@ async def subscribe(socket: WebSocket, matchId: str, since: int = 0):
     if matchId != "demo" or not 0 <= since <= hub.head:
         await socket.close(code=1008, reason="Unknown match or invalid cursor")
         return
-    tasks = [asyncio.create_task(hub.stream(socket, since)),
+    queue = asyncio.Queue(maxsize=64)
+    hub.listeners.add(queue)
+    tasks = [asyncio.create_task(updates(socket, queue)),
+             asyncio.create_task(hub.stream(socket, since)),
              asyncio.create_task(observe_disconnect(socket))]
     try:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -75,6 +96,7 @@ async def subscribe(socket: WebSocket, matchId: str, since: int = 0):
     except (WebSocketDisconnect, OSError):
         pass
     finally:
+        hub.listeners.discard(queue)
         for task in tasks:
             task.cancel()
         # Finish draining cancelled workers before the ASGI session exits.

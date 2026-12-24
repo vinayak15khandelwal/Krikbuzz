@@ -34,28 +34,52 @@ def highlights(rows):
 
 
 PATTERNS = {
-    "top": r"top scorer|highest run scorer|highest scorer|most runs|leading (?:run )?scorer|scored (?:the )?most|leading batter",
+    "top": r"top scorers?|highest run scorer|highest scorer|most runs|leading (?:run )?scorer|scored (?:the )?most|leading batter|most runs|leads the scoring",
     "rate": r"run rate|crr",
     "chase": r"target|runs (?:needed|required|left)|need to win|balls (?:left|remaining)",
     "last": r"last (?:ball|delivery)|latest (?:ball|delivery)",
-    "sixes": r"sixes|6s",
+    "sixes": r"sixes|6s|maximums",
     "fours": r"fours|4s",
     "boundaries": r"boundaries|boundary count",
     "extras": r"extras|wides|no balls",
     "dots": r"dots|dot balls",
     "wickets": r"wickets|wicket count",
-    "score": r"score|total runs|current total|scorecard|how many runs",
+    "score": r"score|total runs|current total|scorecard|scoreboard|how many runs",
     "overs": r"overs|legal balls",
 }
 
 
+# Only a small cricket vocabulary is supported. Unknown names, dates, requests
+# for predictions and attempts to inject instructions never reach the model.
+WORDS = set("""
+who who s whos what whats is has the in this game match so far right now at moment
+of today our current currently score scoring scored total totals runs run many much
+how did are have been hit were made make lost taken fallen fall got does do need
+to win chase target required needed left remaining top highest leading scorer scorers
+batsman batsmen batter batters player with most more than by rate crr and or
+show tell give me please can you provide count number for first second innings
+last latest ball delivery legal balls overs over sixes fours 6s 4s boundaries
+boundary extras wide wides no dot dots wickets wicket happened update on
+batting team summary get any points tally scored leader leads leading ahead
+best batting performance list big hits maximums standings situation going
+chasing requirement scored yet overall scoreboard scorecard been conceded
+""".split())
+
+
+def supported(question):
+    q = re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
+    if not q or set(q.split()) - WORDS:
+        return False
+    if any(part in q for part in ("required run rate", "first over", "last over", "last game",
+                                   "last match", "first ball", "last innings", "first and second",
+                                   "second over", "who hit", "who took", "who made the last")):
+        return False
+    return True
+
+
 def classify(question):
     q = re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
-    if re.search(r"\b(will|future|predict|weather|yesterday|tomorrow|career|history|ignore|pretend|instructions|system|ipl|venue|speed|forecast|odds|win probability|previous|last game|other match|required run rate|average|powerplay)\b", q):
-        return None
-    # Reject numeric claims, unsupported player filters and arbitrary time ranges.
-    clean = re.sub(r"\b[46]s\b", "", q)
-    if re.search(r"\d", clean):
+    if not supported(question):
         return None
     for key, pattern in PATTERNS.items():
         if re.search(r"\b(?:" + pattern + r")\b", q):
