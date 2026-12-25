@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from realtime import Hub, subscribe
+import alerts
 import engagement
 import predictions
 import auth
@@ -33,6 +34,7 @@ async def lifespan(app):
     store.init()
     with store.db() as conn:
         conn.executescript(engagement.SCHEMA)
+        alerts.init(conn)
     initial = store.deliver()
     app.state.hub = Hub(initial)
     studio = app.state.studio = engagement.Studio(app.state.hub)
@@ -130,5 +132,6 @@ def leaderboard():
         return {"leaderboard": predictions.standings(conn)}
 
 
+app.include_router(alerts.router, dependencies=[Depends(check_match)])
 app.include_router(engagement.router, dependencies=[Depends(check_match)])
 app.mount("/", StaticFiles(directory="web", html=True))

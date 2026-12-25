@@ -49,6 +49,31 @@ def check(url):
         wait_cursor(before + 2)
         assert len(sockets) >= 2 and f"since={resume}" in sockets[-1], sockets
         assert page.evaluate("historyBalls.every((b,i,a) => !i || b.seq === a[i-1].seq + 1)")
+        page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        page.evaluate("""window.SpeechRecognition = class {
+            start() {
+                this.onstart()
+                this.onresult({results:[[{transcript:"Who is the top scorer?"}]]})
+                this.onend()
+            }
+        }; true""")
+        page.add_init_script("window.SpeechRecognition = " + page.evaluate("window.SpeechRecognition.toString()"))
+        page.reload()
+        page.wait_for_selector("#status.live")
+        page.click("#voice")
+        page.wait_for_selector("#answer small")
+        assert page.input_value("#question") == "Who is the top scorer?"
+        page.context.set_offline(True)
+        page.wait_for_selector("#status:text('Offline')")
+        saved = page.inner_text("#total")
+        position = page.evaluate("cursor")
+        page.reload()
+        page.wait_for_selector("#stale:text('Last known score')")
+        assert page.inner_text("#total") == saved
+        assert page.locator("#stats table").count() == 2
+        page.context.set_offline(False)
+        wait_cursor(position + 1)
+        page.wait_for_selector("#status.live")
         assert not errors, errors
         browser.close()
 

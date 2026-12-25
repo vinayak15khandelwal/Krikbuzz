@@ -130,7 +130,7 @@ function drawSheet(b) {
     return cell;
   }));
 }
-el("inn").onchange = () => { if (historyBalls.length) drawSheet(historyBalls.at(-1)); };
+el("inn").onchange = () => { if (match && historyBalls.length) drawSheet(historyBalls.at(-1)); };
 let starting = false;
 let socket;
 let retries = 0;

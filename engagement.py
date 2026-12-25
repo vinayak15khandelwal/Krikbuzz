@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import auth
 import facts
+import alerts
 import store
 from provider import Model
 
@@ -97,11 +98,13 @@ class Studio:
         self.questions = deque()
         self.attempts = deque()
         self.bank_ready = False
+        self.alert_task = None
 
     def start(self, work):
         task = asyncio.create_task(work)
         self.tasks.add(task)
         task.add_done_callback(self.finished)
+        return task
 
     def finished(self, task):
         self.tasks.discard(task)
@@ -124,6 +127,8 @@ class Studio:
             await asyncio.sleep(3600 if self.bank_ready else 60)
 
     def after(self, ball):
+        if ball.get("wicket") and (self.alert_task is None or self.alert_task.done()):
+            self.alert_task = self.start(alerts.dispatch(ball))
         if ball["ended"]:
             self.start(self.summarize(ball))
 

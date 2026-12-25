@@ -67,6 +67,7 @@
     if (!registration) return notice("Notification setup is still loading. Try again shortly.");
     button.disabled = true;
     try {
+      if (Notification.permission === "default") await Notification.requestPermission();
       const manager = registration.pushManager;
       const current = await manager.getSubscription();
       if (current) {
@@ -77,7 +78,7 @@
         showSubscription(false);
         return notice("Wicket alerts turned off.");
       }
-      if (await Notification.requestPermission() !== "granted") return notice("Notifications are off. Allow them in browser settings to receive alerts.");
+      if (Notification.permission !== "granted") return notice("Notifications are off. Allow them in browser settings to receive alerts.");
       const {publicKey} = await request("matches/demo/push/key");
       const sub = await manager.subscribe({userVisibleOnly:true, applicationServerKey:publicKey});
       try {
