@@ -93,3 +93,29 @@ Suppose A.Sen makes one, then a wide goes past V.Shah and V.Shah makes one. The 
 ## Rehearsal
 
 Explain why a blocked message cannot appear in history. Explain why ball 42 remains the same after reconnect. Explain why the model cannot invent a player's run total. Then show tests/test_engagement.py for the blocked-provider test, the concurrent limit test and malformed model responses. Finally demonstrate the two-browser test in tests/score_browser.py.
+
+# Day 5 | Twenty-minute walkthrough
+
+| Minutes | Demonstration | Code to open |
+| --- | --- | --- |
+| 0–2 | Show the live score. Compare an extra and a legal ball. | cricket.advance, store.deliver |
+| 2–5 | Trace signup, bearer lookup and admin checks. Explain the transaction boundary. | auth.py, main.py |
+| 5–9 | Disconnect, wait for two balls and reconnect. Show the cursor, overlapping replay and the test output. | web/app.js, realtime.Hub.batch, verify.py |
+| 9–12 | Explain why two simultaneous submissions cannot both win the same slot. Show the scoreboard after settlement. | predictions.py, tests/test_predictions.py |
+| 12–15 | Ask about the top scorer and then weather. Show the answer sequence, moderation checks and model status. | facts.py, engagement.py, provider.py |
+| 15–18 | Compare the two innings, reload offline and show the saved timestamp. Walk through voice and alert permissions. | web/app.js, web/sw.js, web/extras.js, alerts.py |
+| 18–20 | Explain Redis failure recovery and the next scaling limits. | relay.py, tests/redis_check.py |
+
+## Follow one delivery to the screen
+
+1. Hub.publish puts the serialized committed ball in a 256-entry window. It signals waiting readers and optionally queues a copy for the Redis publisher. A slow Redis connection cannot delay the primary's local socket wake-up.
+2. In app.js, consume ignores duplicates and rejects a gap. drawSheet groups deliveries by game and selected innings. Strike rate is runs × 100 divided by balls faced. Economy is conceded runs × 6 divided by legal balls. A bowled wicket ends the batter's row. The over chart adds batter runs and extras. An empty denominator displays a dash.
+3. The browser saves public data separately from the service worker's shell cache. A tab reconnects from its own sequence. A fresh page loads the newest suffix and uses the saved score while waiting. If a game ever exceeds the 120-event window, the browser's earliest player figures could be incomplete. The full event log is still on the server.
+4. The voice handler puts a transcript into the existing question form. The answer therefore has the same data source and refusal rules. The microphone test supplies a synthetic transcript. It cannot verify the physical microphone.
+5. Studio.after starts an alert batch when a wicket falls. The push library encrypts the notification for each subscription and signs the request. The worker displays it and focuses the match on click. The test replaces HTTP transport after encryption and simulates an expired endpoint.
+
+## What fails first at 100,000 fans?
+
+At one event per two seconds and about 1 KB per message, ball traffic alone averages roughly 50 MB/s before framing and TLS. The burst at each delivery matters more than that average. I would measure event-loop delay, open descriptors, per-client send queues, CPU, outbound bytes and the rate of leaderboard reads before naming one bottleneck. Reconnect storms add database work.
+
+I would move the event log to shared PostgreSQL, keep one elected writer, publish committed events through a transactional outbox, and distribute sockets among stateless readers. A reader repairs gaps by sequence. I would cache a leaderboard snapshot per settlement, share rate limits, and move notification batches to workers. I would then repeat load tests from several regions and report the slowest fan, gaps, duplicates and replay recovery. The local two-process test demonstrates the handoff on one host. It does not establish capacity at 100,000 connections.
