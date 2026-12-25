@@ -1,3 +1,4 @@
+import os
 import time
 import asyncio
 import logging
@@ -39,6 +40,10 @@ async def lifespan(app):
     app.state.hub = Hub(initial)
     studio = app.state.studio = engagement.Studio(app.state.hub)
     app.state.hub.after = studio.after
+    if os.getenv("KRK_REDIS_URL"):
+        import relay
+        app.state.hub.outbox = asyncio.Queue(maxsize=256)
+        studio.start(relay.forward(app.state.hub.outbox))
     studio.start(studio.warm())
     studio.after(initial)
     task = asyncio.create_task(simulate(app.state.hub))

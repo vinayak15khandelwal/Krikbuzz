@@ -17,10 +17,18 @@ class Hub:
         self.bank = {}
         self.listeners = set()
         self.after = None
+        self.outbox = None
         self.publish(initial)
+
+    def forward(self, payload):
+        if self.outbox is not None:
+            if self.outbox.full():
+                self.outbox.get_nowait()
+            self.outbox.put_nowait(payload)
 
     def notify(self, event):
         payload = json.dumps(event)
+        self.forward(payload)
         for queue in self.listeners:
             if queue.full():
                 queue.get_nowait()
@@ -28,7 +36,9 @@ class Hub:
 
     def publish(self, ball):
         self.head = ball["seq"]
-        self.recent.append((self.head, json.dumps(ball)))
+        payload = json.dumps(ball)
+        self.recent.append((self.head, payload))
+        self.forward(payload)
         # Wake current readers. Future readers check head before waiting.
         previous = self.changed
         self.changed = asyncio.Event()
