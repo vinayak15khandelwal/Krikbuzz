@@ -52,7 +52,7 @@ def check(url):
         fan.click(".suggest button:first-child")
         fan.wait_for_selector("#answer:has-text('Top scorer')")
         fan.fill("#question", "What is the weather?")
-        fan.click("#askForm button")
+        fan.click('#askForm button[type="submit"]')
         fan.wait_for_selector("#answer:has-text('recorded deliveries')")
         for page in (fan, viewer):
             page.click('[aria-controls="chatPanel"]')

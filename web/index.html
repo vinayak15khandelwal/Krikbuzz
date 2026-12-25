@@ -3,23 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1930">
 <title>Krikbuzz Live · Match centre</title>
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/mark.svg">
+<link rel="apple-touch-icon" href="/icon192.png">
 <link rel="stylesheet" href="/style.css">
+<script defer src="/extras.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
-<header><nav><strong><i>❯❯</i> Krikbuzz <em>Live</em></strong><button id="account">Sign in</button></nav></header>
-<main>
-<div class="row"><h1>Match centre</h1><span id="status" role="status">Connecting…</span></div>
+<a href="#match" class="skip">Skip to match</a>
+<header><nav><a class="brand" href="#match"><img src="/mark.svg" width="36" height="36" alt="">Krikbuzz <em>Live</em></a>
+<div class="links"><a href="#match">Match</a><a href="#scorecard">Scorecard</a><a href="#room">Fan zone</a><a href="#predict">Predict</a></div>
+<button id="account">Sign in</button></nav></header>
+<main id="match">
+<div class="row intro"><div><h1>Match centre</h1><small id="meta">Five-over exhibition</small></div>
+<div class="row"><button id="install" hidden>Install</button><button id="alerts" aria-pressed="false" aria-label="Wicket alerts">
+<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0"/></svg><span>Wicket alerts</span></button></div></div>
+<p id="notice" role="status"></p>
+<p id="stale" role="status" hidden></p>
+<div class="layout enhanced">
+<div class="stack">
 <section class="hero" aria-label="Live scoreboard">
-<div id="meta">FIVE-OVER DEMO</div>
+<div class="matchline"><span id="status" role="status">Connecting…</span><span id="opponent">Mumbai Waves vs Delhi Comets</span></div>
 <h2 id="batting">Loading match…</h2>
-<div class="score" aria-live="polite"><b id="total">–/–</b> <span id="overs"></span></div>
+<div class="score" aria-live="polite"><b id="total">–/–</b><span id="overs"></span></div>
 <div id="situation"></div>
-<div class="strip"><span id="over">This over</span><div id="chips"></div></div>
+<div class="strip"><span id="over">This over</span><div id="chips"></div><b id="overRuns"></b></div>
 </section>
-<section class="card lounge" aria-label="Live match features">
+<section class="card sheet" id="scorecard">
+<div class="row"><h2>Scorecard</h2><select id="inn" aria-label="Scorecard innings"><option value="live">Current innings</option><option value="1">Innings 1</option><option value="2">Innings 2</option></select></div>
+<p id="caption"></p><div id="stats"></div>
+</section>
+<section class="card deliveries" id="commentary"><div class="row"><h2>Ball by ball</h2><small>Latest first</small></div>
+<ol id="feed"><li>Waiting for the first delivery…</li></ol></section>
+</div>
+<div class="stack">
+<section class="card lounge" id="room" aria-label="Live match features">
 <div class="views" role="group" aria-label="Choose match feature">
 <button aria-pressed="true" aria-controls="askPanel">Ask the match</button>
 <button aria-pressed="false" aria-controls="chatPanel">Fan chat <span id="unread"></span></button>
@@ -28,7 +49,9 @@
 <div id="askPanel">
 <form id="askForm" class="composer">
 <input id="question" maxlength="240" required aria-label="Ask about this game" placeholder="Who is the top scorer?">
-<button>Ask</button>
+<button id="voice" type="button" aria-label="Ask by voice" title="Ask by voice" aria-pressed="false">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg></button>
+<button type="submit">Ask</button>
 </form>
 <div class="suggest" aria-label="Suggested questions">
 <button data-q="Who is the top scorer?">Top scorer</button>
@@ -52,8 +75,8 @@
 <div id="highlights">Three highlights appear after an innings ends.</div>
 </div>
 </section>
-<div class="grid fans">
-<section class="card picks" aria-labelledby="predictionTitle">
+
+<section class="card picks" id="predict" aria-labelledby="predictionTitle">
 <div class="row"><h2 id="predictionTitle">Predict next over runs</h2><span id="pickState">Loading</span></div>
 <p id="target">Waiting for the match…</p>
 <div id="choices" role="group" aria-label="Total runs including extras">
@@ -70,14 +93,9 @@
 <p id="myRank" hidden></p>
 <ol id="ranking" aria-live="polite"><li>Loading scores…</li></ol>
 </section>
-</div>
-<div class="grid">
-<section class="card"><div class="row"><h2>Ball by ball</h2><small>Latest first</small></div>
-<ol id="feed"><li>Waiting for the first delivery…</li></ol></section>
-<aside>
-<section class="card"><h2>Over breakdown</h2><small>Runs per over · includes extras</small><div id="bars"></div></section>
-<section class="card"><h2>Last delivery</h2><div id="players"></div></section>
-</aside>
+<section class="card graph"><div class="row"><h2>Runs by over</h2><small id="chartTag"></small></div>
+<div id="bars"></div><div id="counts"></div></section>
+<footer>Krikbuzz Live · Simulated cricket <a href="#match">Back to score ↑</a></footer>
 </div>
 </main>
 <dialog><form id="form">

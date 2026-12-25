@@ -30,12 +30,12 @@ function situation(b) {
     return margin ? match.teams[0] + " win by " + margin + " runs" : "Match tied";
   }
   if (b.ended) return match.teams[1] + " need " + (b.runs + 1) + " to win";
-  const chase = b.target ? "Need " + (b.target - b.runs) + " off " + (match.limit - b.legalBalls) : "vs " + match.teams[1];
+  const chase = b.target ? "Need " + (b.target - b.runs) + " off " + (match.limit - b.legalBalls) :  (match.limit - b.legalBalls) + " balls left";
   return chase + "  ·  CRR " + b.runRate.toFixed(2);
 }
 
 function draw(b) {
-  el("meta").textContent = "Demo " + b.game + "   /   Five overs   /   Innings " + b.innings;
+  el("meta").textContent = "Game " + b.game + "   ·   Five overs   ·   Innings " + b.innings;
   el("batting").textContent = match.teams[b.innings - 1];
   el("total").textContent = b.runs + "/" + b.wickets;
   el("overs").textContent = b.overs + " ov";
@@ -53,22 +53,84 @@ function draw(b) {
         (labels[x.outcome] || x.batRuns + " runs"), "call"));
     return row;
   }));
-  const totals = Array(match.limit / 6).fill(0);
-  innings.forEach(x => totals[x.over - 1] += x.batRuns + x.extras);
-  el("bars").replaceChildren(...totals.map((runs, index) => {
-    const bar = node("div", index < b.over ? runs : "–", index + 1 === b.over ? "bar active" : "bar");
-    const fill = node("div", "");
-    fill.style.height = 3 + 96 * runs / Math.max(...totals, 1) + "px";
-    bar.append(fill, node("small", "Ov " + (index + 1)));
-    return bar;
-  }));
-  el("players").replaceChildren(...[["Batter", b.batter], ["Non-striker", b.partner], ["Bowler", b.bowler]].map(([role, name]) => {
-    const row = node("div", "", "player");
-    row.append(node("span", role), node("strong", name));
-    return row;
-  }));
+  el("overRuns").textContent = b.overRuns + (b.overRuns === 1 ? " run" : " runs");
+  el("opponent").textContent = "vs " + match.teams[2 - b.innings];
+  drawSheet(b);
+  if (navigator.onLine) {
+    try { localStorage.setItem("krikbuzz.public.v1", JSON.stringify({match, historyBalls})); } catch {}
+  }
 }
 
+function makeTable(title, headings, rows) {
+  const table = node("table", "");
+  const head = table.createTHead().insertRow();
+  for (const label of [title, ...headings]) {
+    const th = node("th", label);
+    th.scope = "col";
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const fields of rows) {
+    const row = body.insertRow();
+    fields.forEach(value => row.insertCell().textContent = value);
+  }
+  return table;
+}
+
+function drawSheet(b) {
+  if (el("inn").dataset.game !== String(b.game)) {
+    el("inn").dataset.game = b.game;
+    el("inn").value = "live";
+  }
+  el("inn").options[2].disabled = b.innings < 2;
+  const number = Number(el("inn").value) || b.innings;
+  const rows = historyBalls.filter(x => x.game === b.game && x.innings === number);
+  if (!rows.length) return;
+  const end = rows.at(-1);
+  const bat = new Map(), bowl = new Map();
+  const totals = Array(match.limit / 6).fill(0);
+  let extras = 0;
+  for (const x of rows) {
+    for (const name of [x.batter, x.partner]) {
+      if (!bat.has(name)) bat.set(name, {runs:0, balls:0, fours:0, sixes:0, out:false});
+    }
+    const player = bat.get(x.batter);
+    player.runs += x.batRuns;
+    player.balls += Number(x.outcome !== "Wd");
+    player.fours += Number(x.batRuns === 4);
+    player.sixes += Number(x.batRuns === 6);
+    player.out = x.wicket;
+    if (!bowl.has(x.bowler)) bowl.set(x.bowler, {runs:0, balls:0, wickets:0});
+    const bowler = bowl.get(x.bowler);
+    bowler.balls += Number(!x.extras);
+    bowler.runs += x.batRuns + x.extras;
+    bowler.wickets += Number(x.wicket);
+    extras += x.extras;
+    totals[x.over - 1] += x.batRuns + x.extras;
+  }
+  el("caption").textContent = match.teams[number-1] + " · " + end.runs + "/" + end.wickets + " · " + end.overs + " overs";
+  const batting = [...bat].map(([name,p]) => [name + (p.out ? " · out" : ""),p.runs,p.balls,p.fours,p.sixes,
+    p.balls ? (100*p.runs/p.balls).toFixed(1) : "–"]);
+  const bowling = [...bowl].map(([name,p]) => [name,Math.floor(p.balls/6)+"."+p.balls%6,p.runs,p.wickets,
+    p.balls ? (6*p.runs/p.balls).toFixed(2) : "–"]);
+  el("stats").replaceChildren(makeTable("Batting", ["R","B","4s","6s","SR"], batting),
+    makeTable("Bowling", ["O","R","W","Econ"], bowling));
+  el("chartTag").textContent = "Innings " + number;
+  el("bars").replaceChildren(...totals.map((runs,index) => {
+    const bar = node("div", index < end.over ? runs : "–", index+1 === end.over ? "bar active" : "bar");
+    const fill = node("div", "");
+    fill.style.height = 3 + 91*runs / Math.max(...totals,1) + "px";
+    bar.append(fill,node("small","Ov "+(index+1)));
+    return bar;
+  }));
+  const count = n => rows.filter(x => x.batRuns === n).length;
+  el("counts").replaceChildren(...[["Fours",count(4)],["Sixes",count(6)],["Extras",extras]].map(([label,value]) => {
+    const cell = node("div","");
+    cell.append(node("small",label),node("b",value));
+    return cell;
+  }));
+}
+el("inn").onchange = () => { if (historyBalls.length) drawSheet(historyBalls.at(-1)); };
 let starting = false;
 let socket;
 let retries = 0;
@@ -78,7 +140,10 @@ let watchdog;
 function statusLabel(text, live = false) {
   el("status").textContent = text;
   el("status").className = live ? "live" : "";
-  updateFans();
+  el("stale").hidden = live;
+  const last = historyBalls.at(-1);
+  el("stale").textContent = last ? "Last known score · " + new Date(last.createdAt).toLocaleString() : "Waiting for a connection. No saved score yet.";
+  if (live) updateFans();
   renderPicks();
 }
 
@@ -136,7 +201,7 @@ async function connect() {
         if (ball.type === "summary") return showRecap(ball);
         if (ball.type !== "ball") return;
         consume(ball);
-        draw(historyBalls.at(-1));
+        if (historyBalls.at(-1).seq === ball.seq) draw(ball);
         retries = 0;
         statusLabel("Live", true);
         arm();
@@ -455,4 +520,16 @@ for (const button of document.querySelectorAll(".suggest button")) {
     el("askForm").requestSubmit();
   };
 }
+try {
+  const cached = JSON.parse(localStorage.getItem("krikbuzz.public.v1"));
+  if (cached?.historyBalls?.length) {
+    match = cached.match;
+    historyBalls = cached.historyBalls;
+    cursor = historyBalls.at(-1).seq;
+    draw(historyBalls.at(-1));
+    statusLabel("Syncing…");
+    // A new visit loads a fresh snapshot. An open tab reconnects with its cursor.
+    if (navigator.onLine) match = null;
+  }
+} catch {}
 connect();

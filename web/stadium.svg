@@ -1,17 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 340">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340">
 <defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#071830"/><stop offset=".7" stop-color="#22638c"/><stop offset="1" stop-color="#52daca"/></linearGradient>
-<radialGradient id="halo"><stop stop-color="#defaff" stop-opacity=".85"/><stop offset="1" stop-color="#5bbeff" stop-opacity="0"/></radialGradient>
-<pattern id="crowd" width="27" height="12" patternUnits="userSpaceOnUse"><circle cx="4" cy="3" r="1.4" fill="#80c5ef"/><circle cx="16" cy="7" r="1" fill="#ffdd9d"/><circle cx="24" cy="4" r="1.5" fill="#427aa9"/></pattern>
-<pattern id="lamp" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3.5" fill="white"/></pattern>
-<g id="tower"><path stroke="#143b59" stroke-width="8" d="M0 0v180"/><circle r="103" fill="url(#halo)"/><rect x="-45" y="-18" width="90" height="36" fill="url(#lamp)"/></g>
+<linearGradient id="sky" x2=".9" y2=".45"><stop stop-color="#091732"/><stop offset="1" stop-color="#1b4873"/></linearGradient>
+<radialGradient id="red" cx=".33" cy=".22" r=".79"><stop stop-color="#ff9782"/><stop offset=".3" stop-color="#ff493e"/><stop offset=".62" stop-color="#d91d31"/><stop offset=".91" stop-color="#780f2a"/><stop offset="1" stop-color="#ba3242"/></radialGradient>
+<radialGradient id="light"><stop stop-color="#a2eeff" stop-opacity=".8"/><stop offset="1" stop-color="#75ccff" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade"><stop stop-color="#0a1932"/><stop offset=".38" stop-color="#0a1932" stop-opacity=".84"/><stop offset=".76" stop-color="#0a1932" stop-opacity="0"/></linearGradient>
+<pattern id="crowd" width="31" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#66a6bd"/><circle cx="17" cy="9" r="1.5" fill="#ffd9a3"/><circle cx="23" cy="3" r="1" fill="#86daed"/></pattern>
+<pattern id="lamp" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3.2" fill="white"/></pattern>
+<g id="tower"><path stroke="#102d4d" stroke-width="6" d="M0 0v200"/><circle r="95" fill="url(#light)"/><rect x="-36" y="-15" width="72" height="31" fill="url(#lamp)"/></g>
+<clipPath id="edge"><circle r="70"/></clipPath>
+<path id="seam" d="M-77 0Q0 -49 77 0" fill="none"/>
 </defs>
-<path fill="url(#sky)" d="M0 0h1040v340H0z"/>
-<use href="#tower" transform="translate(640 136) rotate(-14) scale(.66)"/>
-<use href="#tower" transform="translate(929 83) rotate(16)"/>
-<path id="stands" fill="#102c50" stroke="#88c1dc" stroke-width="3" d="M0 125Q690 306 1045 157V360H0Z"/>
-<path fill="url(#crowd)" d="M0 125Q690 306 1045 157V360H0Z"/>
-<path stroke="#43c4cd" stroke-width="4" fill="none" d="M0 155Q690 349 1045 202"/>
-<ellipse cx="647" cy="403" rx="510" ry="122" fill="#107770" stroke="#58cdb2" stroke-width="5"/>
-<path fill="none" stroke="#229082" stroke-width="20" d="M300 340Q675 255 990 340"/>
+<path fill="url(#sky)" d="M0 0h720v340H0z"/>
+<use href="#tower" transform="translate(675 55) rotate(18) scale(.8)"/>
+<use href="#tower" transform="translate(362 126) rotate(-12) scale(.55)"/>
+<g fill="none" stroke="#7ac2e0" opacity=".32"><circle cx="543" cy="126" r="96"/><circle cx="543" cy="126" r="123"/><circle cx="543" cy="126" r="155"/></g>
+<path d="M0 145Q520 271 720 159V340H0Z" fill="#0d2343" stroke="#a5cef1" stroke-width="3"/>
+<path d="M0 145Q520 271 720 159V340H0Z" fill="url(#crowd)"/>
+<path d="M0 170Q520 306 720 193" fill="none" stroke="#4bbdb6" stroke-width="4"/>
+<path d="M0 290Q510 304 720 225V340H0Z" fill="#08756f" stroke="#8befbc" stroke-width="5"/>
+<g transform="translate(543 126) rotate(-34)">
+<path d="M-305 -23L0 -60V55L-255 52Z" fill="#70e2d9" opacity=".16"/>
+<path stroke="#a1ffec" stroke-width="2" d="M-256 -31H0M-176 32H0M-216 47H0"/>
+<circle r="70" fill="url(#red)"/>
+<g clip-path="url(#edge)"><use href="#seam" stroke="#651029" stroke-width="4"/>
+<use href="#seam" stroke="#ffd8b9" stroke-width="1.5"/>
+<g stroke="#fff0c7" stroke-dasharray="4 2.7" stroke-width="2.1">
+<use href="#seam" y="-11"/><use href="#seam" y="-7"/><use href="#seam" y="7"/><use href="#seam" y="11"/></g></g></g>
+<path fill="url(#fade)" d="M0 0h720v340H0z"/>
 </svg>

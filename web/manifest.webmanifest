@@ -1,0 +1,9 @@
+{
+  "id": "/", "start_url": "/", "scope": "/", "name": "Krikbuzz Live",
+  "short_name": "Krikbuzz", "display": "standalone", "theme_color": "#0b1930",
+  "background_color": "#f1f5f8", "description": "Follow the live five-over cricket demo.",
+  "icons": [
+    {"src": "/icon192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
