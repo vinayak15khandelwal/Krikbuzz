@@ -14,6 +14,7 @@ async function request(path, options = {}) {
 }
 
 let match;
+let needsSnapshot = true;
 let historyBalls = [];
 let cursor = 0;
 const labels = { W: "Wicket", Wd: "Wide", Nb: "No-ball", 0: "Dot ball", 1: "Single", 4: "Four", 6: "Six" };
@@ -169,13 +170,15 @@ async function connect() {
   if (!navigator.onLine) return retry();
   starting = true;
   try {
-    if (!match) {
+    if (needsSnapshot) {
       const [demo] = await request("matches");
-      cursor = Math.max(0, (demo.latest?.seq || 0) - 120);
-      const { balls } = await request("matches/demo/balls?since=" + cursor);
+      const start = Math.max(0, (demo.latest?.seq || 0) - 120);
+      const { balls } = await request("matches/demo/balls?since=" + start);
+      cursor = start;
       historyBalls = [];
       balls.forEach(consume);
       match = demo;
+      needsSnapshot = false;
       if (balls.length) draw(balls.at(-1));
     }
     if (socket) return;
@@ -212,7 +215,7 @@ async function connect() {
     ws.onclose = event => {
       if (ws !== socket) return;
       socket = null;
-      if (event.code === 1008) match = null;
+      if (event.code === 1008) needsSnapshot = true;
       retry();
     };
   } catch {
@@ -529,7 +532,6 @@ try {
     draw(historyBalls.at(-1));
     statusLabel("Syncing…");
     // A new visit loads a fresh snapshot. An open tab reconnects with its cursor.
-    if (navigator.onLine) match = null;
   }
 } catch {}
 connect();

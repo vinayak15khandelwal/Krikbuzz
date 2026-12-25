@@ -50,14 +50,13 @@ def check(url):
         assert len(sockets) >= 2 and f"since={resume}" in sockets[-1], sockets
         assert page.evaluate("historyBalls.every((b,i,a) => !i || b.seq === a[i-1].seq + 1)")
         page.evaluate("navigator.serviceWorker.ready.then(() => true)")
-        page.evaluate("""window.SpeechRecognition = class {
+        page.add_init_script("""window.SpeechRecognition = class {
             start() {
                 this.onstart()
                 this.onresult({results:[[{transcript:"Who is the top scorer?"}]]})
                 this.onend()
             }
-        }; true""")
-        page.add_init_script("window.SpeechRecognition = " + page.evaluate("window.SpeechRecognition.toString()"))
+        };""")
         page.reload()
         page.wait_for_selector("#status.live")
         page.click("#voice")
