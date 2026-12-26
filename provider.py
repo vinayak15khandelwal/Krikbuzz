@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import math
 import os
 import time
 import httpx
@@ -18,6 +19,10 @@ class Model:
         self.slots = asyncio.Semaphore(4)
         self.retry_at = 0
         self.ready = False
+        self.last_status = None
+
+    def retry_seconds(self):
+        return max(0, math.ceil(self.retry_at - time.monotonic()))
 
     async def close(self):
         if self.client:
@@ -36,19 +41,38 @@ class Model:
             payload["reasoning_effort"] = "low"
         try:
             async with asyncio.timeout(4.5), self.slots:
+                if self.retry_seconds():
+                    return {}
                 response = await self.client.post(
                     "https://api.groq.com/openai/v1/chat/completions",
                     headers={"Authorization": "Bearer " + self.key}, json=payload)
-                if response.status_code in (401, 403, 429):
-                    self.retry_at = time.monotonic() + 30
-                response.raise_for_status()
+                if not response.is_success:
+                    code = response.status_code
+                    delay = 60 if code in (401, 403, 404) else 0
+                    if code == 429:
+                        try:
+                            delay = max(1, int(response.headers.get("retry-after", "60")))
+                        except ValueError:
+                            delay = 60
+                        delay = min(delay, 86400)
+                    elif code >= 500:
+                        delay = 10
+                    self.retry_at = max(self.retry_at, time.monotonic() + delay)
+                    self.last_status = code
+                    self.ready = False
+                    logging.warning("AI unavailable (HTTP %d), cooldown %ds", code, self.retry_seconds())
+                    return {}
                 value = json.loads(response.json()["choices"][0]["message"]["content"])
                 if not isinstance(value, dict):
                     raise ValueError("Unexpected response")
-                self.ready = True
+                if not self.retry_seconds():
+                    self.last_status = response.status_code
+                    self.ready = True
                 return value
         except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
             self.ready = False
+            if not self.retry_seconds():
+                self.last_status = None
             logging.warning("AI unavailable (%s)", type(exc).__name__)
             return {}
 

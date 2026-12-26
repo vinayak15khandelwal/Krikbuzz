@@ -136,6 +136,18 @@ class Features(unittest.TestCase):
         self.assertIn("6/0", self.ask("Current score?"))
         self.assertIn("24 off 29", self.ask("What is the target?"))
 
+    def test_idle_recap_edited_once(self):
+        self.studio.model.key = "fake"
+        self.studio.model.select = AsyncMock(return_value=[0, 3, 4])
+        for _ in range(29):
+            last = store.deliver("0")
+        self.client.portal.call(self.studio.summarize, last)
+        self.studio.model.select.assert_not_awaited()
+        self.assertEqual(engagement.recap()["source"], "stats")
+        for _ in range(2):
+            self.assertEqual(self.client.get(URL + "summary").json()["summary"]["source"], "model")
+        self.studio.model.select.assert_awaited_once()
+
     def test_recaps_persist(self):
         self.studio.model.select = AsyncMock(return_value=[0, 3, 4])
         with self.client.websocket_connect("/ws?matchId=demo&since=1") as ws:
@@ -162,6 +174,24 @@ class Features(unittest.TestCase):
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rate_limit_and_recovery(self):
+        with patch.dict(os.environ, GROQ_API_KEY=""):
+            model = Model()
+        responses = iter([httpx.Response(429, headers={"retry-after":"90"}, text="private-body"),
+                          httpx.Response(200, json={"choices":[{"message":{"content":"{}"}}]})])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: next(responses))) as model.client:
+            with self.assertLogs(level="WARNING") as logs:
+                await model.generate("test", {})
+            self.assertIn("HTTP 429", str(logs.output))
+            self.assertNotIn("private-body", str(logs.output))
+            self.assertTrue(89 <= model.retry_seconds() <= 90)
+            await model.generate("test", {})
+            self.assertEqual(model.last_status, 429)
+            model.retry_at = 0
+            await model.generate("test", {})
+            self.assertTrue(model.ready)
+            self.assertEqual(model.last_status, 200)
+
     async def test_shapes(self):
         def respond(request):
             data = json.loads(request.content)

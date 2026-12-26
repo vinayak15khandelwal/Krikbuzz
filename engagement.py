@@ -99,6 +99,7 @@ class Studio:
         self.attempts = deque()
         self.bank_ready = False
         self.alert_task = None
+        self.last_editorial_seq = 0
 
     def start(self, work):
         task = asyncio.create_task(work)
@@ -135,7 +136,11 @@ class Studio:
     async def summarize(self, ball):
         rows = await asyncio.to_thread(snapshot, ball["seq"], True)
         candidates = facts.highlights(rows)
-        order = await self.model.select(candidates)
+        # Idle innings still have a durable recap. Defer model selection until viewed.
+        order = None
+        if self.hub.listeners or self.hub.outbox is not None:
+            self.last_editorial_seq = max(self.last_editorial_seq, ball["seq"])
+            order = await self.model.select(candidates)
         result = dict(type="summary", seq=ball["seq"], game=ball["game"],
                       innings=ball["innings"], source="model" if order else "stats",
                       highlights=[candidates[i] for i in (order or [0, 1, 2])])
@@ -213,15 +218,31 @@ async def post_chat(body: Message, request: Request, user=Depends(auth.current))
 
 
 @router.get("/summary")
-def summary():
-    return {"summary": recap()}
+async def summary(request: Request):
+    saved = await asyncio.to_thread(recap)
+    studio = request.app.state.studio
+    if (saved and saved["source"] == "stats" and studio.model.key
+            and saved["seq"] > studio.last_editorial_seq and not studio.model.retry_seconds()):
+        # Reserve this sequence before awaiting so simultaneous readers share one edit.
+        studio.last_editorial_seq = saved["seq"]
+        rows = await asyncio.to_thread(snapshot, saved["seq"], True)
+        candidates = facts.highlights(rows)
+        order = await studio.model.select(candidates)
+        if order:
+            saved.update(source="model", highlights=[candidates[i] for i in order])
+            await asyncio.to_thread(save_recap, saved)
+            if (await asyncio.to_thread(recap))["seq"] == saved["seq"]:
+                studio.hub.notify(saved)
+    return {"summary": saved}
 
 
 @router.get("/ai-status")
 async def status(request: Request):
     studio = request.app.state.studio
     return dict(configured=bool(studio.model.key), ready=studio.model.ready,
-                commentaryOutcomes=len(studio.hub.bank))
+                commentaryOutcomes=len(studio.hub.bank),
+                providerHttpStatus=studio.model.last_status,
+                retryAfterSeconds=studio.model.retry_seconds())
 
 
 @router.post("/ask")
